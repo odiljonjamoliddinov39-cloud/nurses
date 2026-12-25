@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Attempt, type MockSet, type QuestionFull } from "../api";
 import { useT } from "../i18n";
 import AnswerForm, { EMPTY, filled } from "../AnswerForm";
+import Reveal from "../Reveal";
 import { sendAnswer } from "../send";
-import { AuthAudio, ErrorBox, haptic, Icon, PageHead, ScoreChip, ScoreRing, Spinner } from "../ui";
+import { AuthAudio, ErrorBox, haptic, Icon, PageHead, ScoreChip, Spinner } from "../ui";
 import AttemptView from "./AttemptView";
 
 type Phase = "setup" | "loading" | "answer" | "check" | "result";
@@ -11,8 +12,8 @@ type Phase = "setup" | "loading" | "answer" | "check" | "result";
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
 /** Mock exam: random questions, one total timer, no hints; self-check afterwards; one combined score. */
-export default function Mock({ courseId, onPaywall, onExit }: {
-  courseId: number; onPaywall: () => void; onExit: () => void;
+export default function Mock({ courseId, selfCheck, onPaywall, onExit }: {
+  courseId: number; selfCheck: boolean; onPaywall: () => void; onExit: () => void;
 }) {
   const t = useT();
   const [phase, setPhase] = useState<Phase>("setup");
@@ -65,9 +66,12 @@ export default function Mock({ courseId, onPaywall, onExit }: {
     window.scrollTo(0, 0);
   };
 
+  const reveal = selfCheck && q?.answer_type === "paragraph";
+
   const submit = async (expired = false) => {
     if (!set || finishing.current) return;
-    const cur = q && filled(q.answer_type, answer) ? { q, answer } : null;
+    // Running out of time does not count a question that was only being thought about.
+    const cur = q && (filled(q.answer_type, answer) || (reveal && !expired)) ? { q, answer } : null;
     if (!expired && !cur) return;
     if (expired) { finishing.current = true; setTimeUp(true); }
     setSending(true);
@@ -139,12 +143,13 @@ export default function Mock({ courseId, onPaywall, onExit }: {
               <p className="question-text">{q.text}</p>
               {q.question_audio && <AuthAudio id={q.question_audio} label={t("listen_question")} />}
             </div>
-            <AnswerForm kind={q.answer_type} options={q.options} value={answer} onChange={setAnswer} disabled={sending} />
+            {reveal ? <Reveal />
+              : <AnswerForm kind={q.answer_type} options={q.options} value={answer} onChange={setAnswer} disabled={sending} />}
           </>
         )}
         {error && <p className="error-text center-text">{error}</p>}
         <div className="sticky-bottom">
-          <button className="btn block" disabled={!q || !filled(q.answer_type, answer) || sending} onClick={() => submit(false)}>
+          <button className="btn block" disabled={!q || !(reveal || filled(q.answer_type, answer)) || sending} onClick={() => submit(false)}>
             {sending ? t("sending") : last ? t("mock_finish") : <>{t("mock_next")} <Icon name="arrow" size={18} /></>}
           </button>
         </div>
@@ -183,10 +188,11 @@ export default function Mock({ courseId, onPaywall, onExit }: {
   const avg = Math.round((total / set.questions.length) * 10) / 10;
   return (
     <div>
-      <div className="card result-card">
+      <div className="result-block">
+        <i /><i />
         <h2>{t("mock_result")}</h2>
-        <ScoreRing score={avg} />
-        <p className="muted small">{t("mock_total")}</p>
+        <div className="big-score">{avg}<span>/5</span></div>
+        <p>{t("mock_total")}</p>
       </div>
       <ul className="qlist">
         {set.questions.map((qq) => {

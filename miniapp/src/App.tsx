@@ -121,7 +121,7 @@ export default function App() {
         {view.name === "profile" && <Profile me={me} onLang={setLang} onPaywall={() => push({ name: "paywall" })} />}
         {view.name === "paywall" && <Paywall me={me} onDone={() => { setStack([{ name: "home" }]); loadMe(); }} />}
         {view.name === "mock" && (
-          <Mock key={view.courseId} courseId={view.courseId}
+          <Mock key={view.courseId} courseId={view.courseId} selfCheck={me.grading_mode === "self"}
             onPaywall={() => replace({ name: "paywall" })}
             onExit={() => { setStack([{ name: "home" }]); loadMe(); }} />
         )}
@@ -131,7 +131,7 @@ export default function App() {
             onExit={() => { setStack([{ name: "home" }]); loadMe(); }} />
         )}
         {view.name === "question" && (
-          <QuestionScreen key={view.id} id={view.id}
+          <QuestionScreen key={view.id} id={view.id} selfCheck={me.grading_mode === "self"}
             onAttempt={(a) => replace({ name: "attempt", id: a.id, initial: a })}
             onPaywall={() => replace({ name: "paywall" })} />
         )}
@@ -146,9 +146,9 @@ export default function App() {
       {isTab && (
         <nav className="tabs">
           {(["home", "results", "profile"] as Tab[]).map((n) => (
-            <button key={n} className={view.name === n ? "active" : ""} onClick={() => { tab(n); if (n === "home") loadMe(); }}>
-              <Icon name={n === "home" ? "list" : n === "results" ? "chart" : "user"} />
-              {t(n === "home" ? "tab_questions" : n === "results" ? "tab_results" : "tab_profile")}
+            <button key={n} className={view.name === n ? "active" : ""} aria-label={t(n === "home" ? "tab_questions" : n === "results" ? "tab_results" : "tab_profile")} onClick={() => { tab(n); if (n === "home") loadMe(); }}>
+              {view.name === n ? t(n === "home" ? "tab_questions" : n === "results" ? "tab_results" : "tab_profile")
+                : <Icon name={n === "home" ? "list" : n === "results" ? "chart" : "user"} size={22} />}
             </button>
           ))}
         </nav>

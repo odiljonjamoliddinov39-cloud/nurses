@@ -400,7 +400,11 @@ async def test_answer_types(client):
     assert (await answer(1, text="  QO\u2018L   yuvish. ")).json()["score"] == 5
     assert (await answer(1, text="boshqa")).json()["score"] == 0
 
-    assert (await answer(2, text="   ")).status_code == 400
+    shown = (await answer(2)).json()  # self-check: reveal the model answer without typing
+    assert shown["state"] == "recorded" and shown["transcript"] is None
+    await client.put("/admin/settings", headers=A, json={"grading_mode": "ai", "gemini_api_key": "k"})
+    assert (await answer(2, text="   ")).status_code == 400  # AI needs something to grade
+    await client.put("/admin/settings", headers=A, json={"grading_mode": "self"})
     p = (await answer(2, text="my own words")).json()
     assert p["state"] == "recorded" and p["transcript"] == "my own words" and p["audio"] is None
     assert (await client.post(f"/attempts/{p['id']}/self-grade", headers=U, json={"score": 3})).json()["score"] == 3
