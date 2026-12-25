@@ -88,7 +88,7 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
         const resume = data.questions.find((q) => !q.locked && q.best_score == null);
         const filters: [Filter, string][] = [
           ["all", t("filter_all")], ["new", t("filter_new")], ["weak", t("filter_weak")],
-          ["fav", `★ ${t("filter_fav")}`], ["range", t("filter_range")],
+          ["fav", t("filter_fav")], ["range", t("filter_range")],
         ];
         const hasNoTopic = data.questions.some((q) => q.topic_id == null);
         return (
@@ -171,7 +171,7 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
                   <button className={`qitem ${q.locked ? "locked" : ""}`} onClick={() => (q.locked ? onPaywall() : onOpen(q.id))}>
                     <span className="qnum">{q.number}</span>
                     <span className="qtext">{q.text}</span>
-                    {q.locked ? <span className="lock">🔒</span> : <ScoreChip score={q.best_score} />}
+                    {q.locked ? <span className="lock"><Icon name="lock" size={18} /></span> : <ScoreChip score={q.best_score} />}
                   </button>
                   {!q.locked && (
                     <button className={`star ${q.favourite ? "on" : ""}`} aria-label={t("favourite")}

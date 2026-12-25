@@ -12,6 +12,22 @@ const ICONS: Record<string, string> = {
   play: "M6 4l14 8-14 8V4Z",
   star: "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z",
   back: "M15 18l-6-6 6-6",
+  card: "M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6ZM2 10h20M6 15h4",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 7v5l3 2",
+  flame: "M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-3 2-3 5-3 7-1-1-2-2-2-4-3 2-5 5-5 7a7 7 0 0 0 7 7Z",
+  upload: "M12 16V4M7 9l5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2",
+  redo: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  prev: "M19 20 9 12l10-8v16ZM5 19V5",
+  next: "M5 4l10 8-10 8V4ZM19 5v14",
+  pause: "M7 5h3v14H7zM14 5h3v14h-3z",
+  volume: "M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7",
+  lock: "M5 11h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1ZM8 11V7a4 4 0 0 1 8 0v4",
+  tick: "M20 6 9 17l-5-5",
+  cross: "M18 6 6 18M6 6l12 12",
+  alert: "M12 8v5M12 17h.01",
+  phone: "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18h2",
+  ban: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM5 5l14 14",
 };
 export function Icon({ name, size = 20, fill = false }: { name: keyof typeof ICONS | string; size?: number; fill?: boolean }) {
   return (
@@ -36,6 +52,27 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
     <div className="card error">
       <p>{error}</p>
       {onRetry && <button className="btn secondary" onClick={onRetry}>{t("retry")}</button>}
+    </div>
+  );
+}
+
+/** Screen heading: tinted icon, title and an optional hint. */
+export function PageHead({ icon, title, hint }: { icon: string; title: string; hint?: string }) {
+  return (
+    <header className="page-head">
+      <span className="head-icon"><Icon name={icon} size={24} /></span>
+      <h1>{title}</h1>
+      {hint && <p className="muted">{hint}</p>}
+    </header>
+  );
+}
+
+/** Full-screen message (sent, blocked, open in Telegram). */
+export function Notice({ icon, tone = "ok", children }: { icon: string; tone?: "ok" | "bad"; children: ReactNode }) {
+  return (
+    <div className="card notice">
+      <span className={`head-icon big ${tone}`}><Icon name={icon} size={34} /></span>
+      {children}
     </div>
   );
 }

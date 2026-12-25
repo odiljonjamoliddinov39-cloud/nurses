@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Me, type Plan } from "../api";
 import { fmtSum, pick, useLang, useT } from "../i18n";
-import { ErrorBox, haptic, Section, Spinner } from "../ui";
+import { ErrorBox, haptic, Icon, Notice, PageHead, Section, Spinner } from "../ui";
 
 interface PayInfo { card_number: string; card_holder: string; note: string }
 interface PromoOk { valid: true; code: string; discount: number; final: number }
@@ -96,11 +96,10 @@ export default function Paywall({ me, onDone }: { me: Me; onDone: () => void }) 
 
   if (sent) {
     return (
-      <div className="card center-text">
-        <div className="big-emoji">✅</div>
+      <Notice icon="tick">
         <p>{t("request_sent", { code: sent })}</p>
-        <button className="btn" onClick={onDone}>{t("to_list")}</button>
-      </div>
+        <button className="btn block" onClick={onDone}>{t("to_list")}</button>
+      </Notice>
     );
   }
   if (me.status === "pending") return <div className="card">{t("pending_exists")}</div>;
@@ -111,6 +110,7 @@ export default function Paywall({ me, onDone }: { me: Me; onDone: () => void }) 
 
   return (
     <div>
+      <PageHead icon="card" title={t("subscribe")} />
       {rejected && <div className="card warn">{t("pay_rejected", { r: t(`r_${rejected}` as "r_other") })}</div>}
       <Section title={t("choose_plan")}>
         {plans.length === 0 && <div className="card muted">{t("no_plans")}</div>}
@@ -118,7 +118,8 @@ export default function Paywall({ me, onDone }: { me: Me; onDone: () => void }) 
           {plans.map((p) => (
             <li key={p.id}>
               <button className={`plan ${plan?.id === p.id ? "active" : ""}`} onClick={() => choosePlan(p)}>
-                <div>
+                <span className="radio" />
+                <div className="grow">
                   <b>{p.name}</b>
                   <div className="muted small">{p.days} {t("days")}{p.courses.length ? ` · ${p.courses.map((c) => pick(c, lang)).join(", ")}` : ""}</div>
                 </div>
@@ -163,8 +164,8 @@ export default function Paywall({ me, onDone }: { me: Me; onDone: () => void }) 
               onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
             {preview && <img className="receipt" src={preview} alt="" />}
             {file && !preview && <p className="small">{file.name}</p>}
-            <button className="btn secondary block" onClick={() => input.current?.click()}>
-              📎 {file ? t("change_file") : t("upload_receipt")}
+            <button className="dropzone" onClick={() => input.current?.click()}>
+              <Icon name="upload" /> {file ? t("change_file") : t("upload_receipt")}
             </button>
           </div>
           {error && <p className="error-text center-text">{error}</p>}

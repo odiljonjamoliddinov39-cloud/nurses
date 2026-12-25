@@ -1,7 +1,7 @@
 import { t, tx } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { api, del, download, nameOf, post, put, type I18n } from "../api";
-import { AuthAudio, Err, Loading, Modal, Page, useLoad } from "../ui";
+import { AuthAudio, Err, Icon, Loading, Modal, Page, useLoad } from "../ui";
 
 interface Topic { id: number; name: string; order: number }
 interface Course { id: number; name: I18n; description: I18n | null; is_published: boolean; questions: number; topics: Topic[] }
@@ -96,8 +96,8 @@ function Topics({ course, onChange }: { course: Course; onChange: () => void }) 
       <div className="row gap wrap">
         {course.topics.map((tp) => (
           <span key={tp.id} className="tag">{tp.name}
-            <button className="icon" title={t("Rename")} onClick={() => rename(tp)}>✎</button>
-            <button className="icon" title={t("Delete")} onClick={() => remove(tp)}>✕</button>
+            <button className="icon" title={t("Rename")} onClick={() => rename(tp)}><Icon name="pencil" size={14} /></button>
+            <button className="icon" title={t("Delete")} onClick={() => remove(tp)}><Icon name="x" size={14} /></button>
           </span>
         ))}
         <input placeholder={t("New topic")} value={name} onChange={(e) => setName(e.target.value)}
@@ -144,7 +144,7 @@ function VoicePanel({ course, missing, onDone }: { course: Course; missing: numb
   return (
     <div className="alert">
       <div className="row gap wrap">
-        <b>{t("🔊 AI voice")}</b>
+        <b className="row gap"><Icon name="volume" /> {t("AI voice")}</b>
         <span>{t(missing === 1 ? "{n} clip without audio" : "{n} clips without audio", { n: missing })}</span>
         <select value={lang} onChange={(e) => setLang(e.target.value as "uz" | "ru")} disabled={job?.running}>
           <option value="uz">{t("Uzbek")}</option><option value="ru">{t("Russian")}</option>
@@ -223,7 +223,7 @@ function Questions({ course, onChange }: { course: Course; onChange: () => void 
                 <td>{topicName(q.topic_id)}</td>
                 <td>{q.key_points.length || <span className="warn-text">0</span>}</td>
                 <td>{q.mcq_options.length ? "✔" : <span className="muted">—</span>}</td>
-                <td>{q.question_audio ? "🔊" : ""}{q.answer_audio ? "🎧" : ""}</td>
+                <td>{q.question_audio ? <Icon name="volume" size={16} /> : null} {q.answer_audio ? <Icon name="headphones" size={16} /> : null}</td>
                 <td><button className="btn small">{t("Edit")}</button></td>
               </tr>
             ))}
@@ -312,7 +312,7 @@ function QuestionModal({ q, course, onClose, onSaved }: { q: Partial<Q>; course:
             <div key={i} className="row gap kp-row">
               <input style={{ flex: 1 }} value={k.text} onChange={(e) => setKp(i, { text: e.target.value })} placeholder={t("Point {n}", { n: i + 1 })} />
               <input type="number" min={0.5} step={0.5} value={k.weight} onChange={(e) => setKp(i, { weight: +e.target.value })} style={{ width: 70 }} title={t("weight")} />
-              <button className="icon" onClick={() => setF({ ...f, key_points: kps.filter((_, j) => j !== i) })}>✕</button>
+              <button className="icon" onClick={() => setF({ ...f, key_points: kps.filter((_, j) => j !== i) })}><Icon name="x" size={14} /></button>
             </div>
           ))}
           <button className="btn small secondary" onClick={() => setF({ ...f, key_points: [...kps, { text: "", weight: 1 }] })}>{t("+ Key point")}</button>
@@ -323,7 +323,7 @@ function QuestionModal({ q, course, onClose, onSaved }: { q: Partial<Q>; course:
             <div key={i} className="row gap kp-row">
               <input type="radio" name="correct" checked={o.is_correct} onChange={() => pickCorrect(i)} title={t("correct answer")} />
               <input style={{ flex: 1 }} value={o.text} onChange={(e) => setOpt(i, { text: e.target.value })} placeholder={t("Option {n}", { n: i + 1 })} />
-              <button className="icon" onClick={() => setF({ ...f, mcq_options: opts.filter((_, j) => j !== i) })}>✕</button>
+              <button className="icon" onClick={() => setF({ ...f, mcq_options: opts.filter((_, j) => j !== i) })}><Icon name="x" size={14} /></button>
             </div>
           ))}
           {opts.length < 6 && <button className="btn small secondary" onClick={() => setF({ ...f, mcq_options: [...opts, { text: "", is_correct: opts.length === 0 }] })}>{t("+ Option")}</button>}
@@ -342,7 +342,7 @@ function QuestionModal({ q, course, onClose, onSaved }: { q: Partial<Q>; course:
                   onChange={(e) => e.target.files?.[0] && upload(kind, e.target.files[0])} /></label>
                 {voice.data?.configured && (
                   <button className="btn small secondary" disabled={generating !== null} onClick={() => generate(kind)}>
-                    {generating === kind ? t("Generating…") : t("🔊 AI voice")}
+                    {generating === kind ? t("Generating…") : t("AI voice")}
                   </button>
                 )}
               </div>

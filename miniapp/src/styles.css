@@ -178,7 +178,7 @@ audio { width: 100%; height: 40px; }
 .player .btn.play { min-width: 84px; padding: 14px 20px; font-size: 26px; border-radius: 40px; }
 .player-opts { display: flex; gap: 8px; justify-content: center; margin-bottom: 8px; }
 .qitem.current { outline: 2px solid var(--accent); }
-.badge { margin-left: 8px; }
+.question-card .badge { margin-left: 8px; }
 
 /* test mode */
 .options { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
@@ -279,4 +279,52 @@ h1 { font-size: 28px; letter-spacing: -.01em; }
 .plan { border-radius: 18px; }
 .ring-bg { stroke: var(--empty); }
 .spinner { border-color: var(--empty); border-top-color: var(--accent); }
-.hero .badge { margin-left: 0; }
+
+/* inner screens */
+.page-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 8px 4px 16px; }
+.page-head h1, .page-head p { margin: 0; }
+.head-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--tint); color: var(--accent); }
+.head-icon.big { width: 76px; height: 76px; border-radius: 50%; }
+.head-icon.bad { background: color-mix(in srgb, var(--danger) 14%, var(--card)); color: var(--danger); }
+.notice { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 36px 22px; margin-top: 24px; }
+.section-title { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.stats.three { gap: 12px; }
+.stats.three b { font-size: 26px; }
+.stats b.streak { display: flex; align-items: center; gap: 4px; }
+.streak .icon { color: var(--mid); }
+.trend { height: 96px; gap: 5px; }
+.trend i { border-radius: 5px; }
+.trend .b-none { background: var(--empty); }
+.profile-head { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 8px 0 18px; }
+.profile-head h1 { margin: 12px 0 0; font-size: 24px; }
+.avatar { display: grid; place-items: center; width: 80px; height: 80px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 26px; font-weight: 700; }
+.segmented { display: flex; gap: 4px; padding: 4px; background: var(--tint); border-radius: 16px; margin: 6px 0; }
+.segmented button { flex: 1; border: 0; background: none; border-radius: 12px; padding: 11px 4px; font-weight: 600; color: var(--hint); cursor: pointer; }
+.segmented button.active { background: var(--card); color: var(--accent); box-shadow: 0 2px 8px rgba(15, 42, 39, .12); }
+.plan .grow { flex: 1; }
+.plan .radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); }
+.plan.active { background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+.plan.active .radio { border: 6px solid var(--accent); }
+.copy-row { background: var(--bg2); border-radius: 14px; }
+.dropzone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 16px; background: color-mix(in srgb, var(--accent) 5%, transparent); color: var(--accent); font-weight: 600; cursor: pointer; }
+.promo-row input, .range-row input { border-color: var(--line); border-radius: 12px; }
+.checklist label { border-radius: 16px; padding: 14px; }
+.points li { border-radius: 16px; padding: 14px; align-items: flex-start; }
+.mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
+.points li.ok .mark { background: color-mix(in srgb, var(--good) 16%, var(--card)); color: var(--good); }
+.points li.miss .mark { background: color-mix(in srgb, var(--danger) 14%, var(--card)); color: var(--danger); }
+.score-picker .chip-btn { min-width: 52px; }
+.ring-fg { stroke-width: 11; } .ring-bg { stroke-width: 11; }
+.mock-bar { font-size: 15px; }
+.mock-bar .timer, .tally { display: inline-flex; align-items: center; gap: 6px; }
+.tally { color: var(--good); }
+.progress { height: 8px; margin: 4px 0; }
+.option { padding: 16px; border-radius: 16px; }
+.verdict { display: flex; align-items: center; gap: 6px; }
+.player { gap: 18px; margin: 20px 0 12px; }
+.player .btn { width: 56px; height: 56px; min-width: 0; padding: 0; border-radius: 50%; }
+.player .btn.play { width: 76px; height: 76px; min-width: 0; padding: 0; border-radius: 50%; }
+.player-opts { margin-bottom: 14px; }
+.lock { color: var(--hint); display: grid; place-items: center; }
+.qitem.current { outline: 2px solid var(--accent); }

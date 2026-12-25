@@ -38,7 +38,7 @@ export default function Payments() {
               <tr key={p.id} className="clickable" onClick={() => setOpen(p)}>
                 <td><b>{p.code}</b></td>
                 <td>{p.user.name ?? "—"}<div className="muted small">{p.user.phone ?? p.user.telegram_id}</div></td>
-                <td>{p.plan}</td><td>{fmtSum(p.amount)}{p.promo && <div className="muted small">🏷 {p.promo} −{fmtSum(p.discount)}</div>}</td><td>{fmtDate(p.created_at)}</td>
+                <td>{p.plan}</td><td>{fmtSum(p.amount)}{p.promo && <div className="muted small">{p.promo} −{fmtSum(p.discount)}</div>}</td><td>{fmtDate(p.created_at)}</td>
                 <td><Badge value={p.status} /></td>
                 <td><button className="btn small">{t("Open")}</button></td>
               </tr>

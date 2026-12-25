@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, ApiError, type McqResult, type TestQuestion } from "../api";
 import { useT } from "../i18n";
-import { haptic, Spinner } from "../ui";
+import { haptic, Icon, PageHead, Spinner } from "../ui";
 
 type Phase = "setup" | "loading" | "run" | "result";
 
@@ -59,13 +59,12 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
   if (phase === "setup" || phase === "loading") {
     return (
       <div>
+        <PageHead icon="check" title={t("test_mode")} hint={t("test_intro")} />
         <div className="card">
-          <h2>📝 {t("test_mode")}</h2>
-          <p className="muted">{t("test_intro")}</p>
           <div className="section-title"><span>{t("mock_count")}</span></div>
-          <div className="chips-row">
+          <div className="segmented">
             {[5, 10, 20].map((n) => (
-              <button key={n} className={`chip-btn ${count === n ? "active" : ""}`} onClick={() => setCount(n)}>{n}</button>
+              <button key={n} className={count === n ? "active" : ""} onClick={() => setCount(n)}>{n}</button>
             ))}
           </div>
         </div>
@@ -109,7 +108,7 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
   const last = i + 1 >= qs.length;
   return (
     <div>
-      <div className="card mock-bar"><span>{t("question")} {i + 1} / {qs.length}</span><span>✓ {right}</span></div>
+      <div className="card mock-bar"><span>{t("question")} {i + 1} / {qs.length}</span><span className="tally"><Icon name="tick" size={18} /> {right}</span></div>
       <div className="progress"><div style={{ width: `${(i / qs.length) * 100}%` }} /></div>
       <div className="card question-card"><p className="question-text">{q.text}</p></div>
       <div className="options">
@@ -122,13 +121,13 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
       {error && <p className="error-text center-text">{error}</p>}
       {res && (
         <div className={`card ${res.correct ? "ok-card" : "warn"}`}>
-          <b>{res.correct ? `✓ ${t("test_correct")}` : `✗ ${t("test_wrong")}`}</b>
+          <b className="verdict"><Icon name={res.correct ? "tick" : "cross"} size={18} /> {res.correct ? t("test_correct") : t("test_wrong")}</b>
           {res.explanation && <p className="pre">{res.explanation}</p>}
         </div>
       )}
       {res && (
         <div className="sticky-bottom">
-          <button className="btn block" onClick={next}>{last ? t("test_finish") : `${t("mock_next")} →`}</button>
+          <button className="btn block" onClick={next}>{last ? t("test_finish") : <>{t("mock_next")} <Icon name="arrow" size={18} /></>}</button>
         </div>
       )}
     </div>

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { api, del, fmtDate, nameOf, post, put, type I18n } from "../api";
-import { Badge, Err, Loading, Modal, Page, useLoad } from "../ui";
+import { Badge, Err, Icon, Loading, Modal, Page, useLoad } from "../ui";
 
 interface B {
   id: number; text: string; segment: string; button: { text: string; url: string } | null; image: number | null;
@@ -56,7 +56,7 @@ export default function Broadcasts() {
           <tbody>
             {data.map((b) => (
               <tr key={b.id}>
-                <td className="clip">{b.image ? "🖼 " : ""}{b.text}</td>
+                <td className="clip">{b.image ? <><Icon name="image" size={15} /> </> : null}{b.text}</td>
                 <td>{segmentLabel(b.segment, courses.data ?? [])}</td>
                 <td><Badge value={b.status} /></td>
                 <td>{b.status === "draft" || b.status === "scheduled" ? "—" : `${b.sent} / ${b.total}${b.failed ? ` (${t("{n} failed", { n: b.failed })})` : ""}`}</td>
@@ -176,8 +176,8 @@ function BroadcastModal({ b, courses, onClose, onSaved }: { b: Partial<B>; cours
         <fieldset>
           <legend>{t("Image (optional)")}</legend>
           <div className="row gap wrap">
-            {(hasImage && !file) && <span>{t("🖼 Image attached")} <button className="btn small danger" onClick={() => setHasImage(false)}>{t("Remove")}</button></span>}
-            {file && <span>🖼 {file.name} <button className="btn small danger" onClick={() => setFile(null)}>{t("Remove")}</button></span>}
+            {(hasImage && !file) && <span><Icon name="image" size={15} /> {t("Image attached")} <button className="btn small danger" onClick={() => setHasImage(false)}>{t("Remove")}</button></span>}
+            {file && <span><Icon name="image" size={15} /> {file.name} <button className="btn small danger" onClick={() => setFile(null)}>{t("Remove")}</button></span>}
             <label className="btn small secondary">{hasImage || file ? t("Replace") : t("Choose image")}
               <input type="file" accept="image/*" hidden onChange={(e) => { if (e.target.files?.[0]) { setFile(e.target.files[0]); setHasImage(true); } }} />
             </label>
