@@ -3,7 +3,7 @@ import { api, ApiError, type Attempt, type Me, type QuestionFull } from "../api"
 import { useT } from "../i18n";
 import Recorder, { type Recording } from "../Recorder";
 import { uploadAnswer } from "../upload";
-import { AuthAudio, ErrorBox, haptic, Spinner } from "../ui";
+import { AuthAudio, ErrorBox, haptic, Icon, Spinner } from "../ui";
 
 export default function QuestionScreen({ me, id, onAttempt, onPaywall }: {
   me: Me; id: number; onAttempt: (a: Attempt) => void; onPaywall: () => void;
@@ -64,7 +64,7 @@ export default function QuestionScreen({ me, id, onAttempt, onPaywall }: {
       <div className="card question-card">
         <div className="row-between">
           <span className="muted small">{t("question")} {q.number}{q.topic ? ` · ${q.topic}` : ""}</span>
-          <button className={`star ${fav ? "on" : ""}`} aria-label={t("favourite")} onClick={toggleFav}>{fav ? "★" : "☆"}</button>
+          <button className={`star ${fav ? "on" : ""}`} aria-label={t("favourite")} onClick={toggleFav}><Icon name="star" size={22} fill={fav} /></button>
         </div>
         <p className="question-text">{q.text}</p>
         {q.question_audio && <AuthAudio id={q.question_audio} label={t("listen_question")} />}

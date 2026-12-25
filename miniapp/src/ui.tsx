@@ -2,6 +2,24 @@ import { useEffect, useState, type ReactNode } from "react";
 import { fileUrl } from "./api";
 import { useT } from "./i18n";
 
+const ICONS: Record<string, string> = {
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  chart: "M3 3v18h18M8 17v-5M13 17V7M18 17v-8",
+  user: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+  cap: "M22 10 12 5 2 10l10 5 10-5ZM6 12v5c3 2 9 2 12 0v-5",
+  headphones: "M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3v5ZM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3v5Z",
+  check: "M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17",
+  play: "M6 4l14 8-14 8V4Z",
+  star: "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z",
+  back: "M15 18l-6-6 6-6",
+};
+export function Icon({ name, size = 20, fill = false }: { name: keyof typeof ICONS | string; size?: number; fill?: boolean }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" width={size} height={size} fill={fill ? "currentColor" : "none"} stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
+  );
+}
+
 export function Spinner({ label }: { label?: string }) {
   const t = useT();
   return (

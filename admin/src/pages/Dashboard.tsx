@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { api, fmtSum } from "../api";
-import { Err, Loading, Page, useLoad } from "../ui";
+import { Err, Icon, Loading, Page, useLoad } from "../ui";
 
 interface Dash {
   users: number; new_users_today: number; active_subscribers: number; pending_payments: number;
@@ -27,6 +27,7 @@ export default function Dashboard({ go }: { go: (p: string) => void }) {
         {tiles.map(([label, value, link]) => (
           <button key={label} className={`tile ${link ? "link" : ""} ${label === "Pending payments" && data.pending_payments ? "hot" : ""}`}
             onClick={() => link && go(link)}>
+            {link && <Icon name={link === "payments" ? "card" : link === "users" ? "users" : link === "attempts" ? "mic" : "book"} size={16} />}
             <div className="tile-value">{value}</div>
             <div className="tile-label">{t(label)}</div>
           </button>
