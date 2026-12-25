@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { fmtDate, useT } from "../i18n";
-import { ErrorBox, ScoreChip, Spinner } from "../ui";
+import { ErrorBox, PageHead, ScoreChip, Spinner } from "../ui";
 import StatsCard from "./Stats";
 
 interface Res {
@@ -19,6 +19,7 @@ export default function Results({ onOpen }: { onOpen: (attemptId: number) => voi
   if (!data) return <Spinner />;
   return (
     <div>
+      <PageHead icon="chart" title={t("tab_results")} />
       <StatsCard />
       {data.items.length > 0 && <div className="section-title"><span>{t("attempts")}</span><span>{data.stats.attempts}</span></div>}
       {data.items.length === 0 && <div className="card muted">{t("results_empty")}</div>}

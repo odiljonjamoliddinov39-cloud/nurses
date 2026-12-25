@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Attempt } from "../api";
 import { useT } from "../i18n";
-import { AuthAudio, ErrorBox, haptic, ScoreRing, Section, Spinner } from "../ui";
+import { AuthAudio, ErrorBox, haptic, Icon, ScoreRing, Section, Spinner } from "../ui";
 
 const SCORES = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
@@ -131,22 +131,22 @@ export default function AttemptView({ id, initial, onAgain, onNext, onList, comp
           <ul className="points">
             {a.key_points.map((k) => (
               <li key={k.id} className={coveredSet.has(k.id) ? "ok" : "miss"}>
-                <span>{coveredSet.has(k.id) ? "✓" : "✗"}</span> {k.text}
+                <span className="mark"><Icon name={coveredSet.has(k.id) ? "tick" : "cross"} size={14} /></span> {k.text}
               </li>
             ))}
           </ul>
         </Section>
       )}
       {a.wrong.length > 0 && (
-        <Section title={t("wrong")}><ul className="points">{a.wrong.map((w, i) => <li key={i} className="miss"><span>!</span> {w}</li>)}</ul></Section>
+        <Section title={t("wrong")}><ul className="points">{a.wrong.map((w, i) => <li key={i} className="miss"><span className="mark"><Icon name="alert" size={14} /></span> {w}</li>)}</ul></Section>
       )}
       {a.comment && <Section title={t("comment")}><div className="card"><p className="pre">{a.comment}</p></div></Section>}
       {a.what_to_add && <Section title={t("what_to_add")}><div className="card"><p className="pre">{a.what_to_add}</p></div></Section>}
       {a.transcript && <Section title={t("transcript")}><div className="card"><p className="pre muted">{a.transcript}</p></div></Section>}
       {modelBlock}
       <div className="actions">
-        {!compact && <button className="btn secondary" onClick={() => onAgain(a.question.id)}>↺ {t("try_again")}</button>}
-        {onNext ? <button className="btn" onClick={onNext}>{nextLabel ?? t("next_question")} →</button>
+        {!compact && <button className="btn secondary" onClick={() => onAgain(a.question.id)}><Icon name="redo" size={18} /> {t("try_again")}</button>}
+        {onNext ? <button className="btn" onClick={onNext}>{nextLabel ?? t("next_question")} <Icon name="arrow" size={18} /></button>
           : <button className="btn" onClick={onList}>{t("to_list")}</button>}
       </div>
     </div>

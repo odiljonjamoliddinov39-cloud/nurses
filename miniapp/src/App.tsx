@@ -10,7 +10,7 @@ import Paywall from "./screens/Paywall";
 import Profile, { SupportLink } from "./screens/Profile";
 import QuestionScreen from "./screens/Question";
 import Results from "./screens/Results";
-import { ErrorBox, Icon, Spinner } from "./ui";
+import { ErrorBox, Icon, Notice, Spinner } from "./ui";
 
 type Tab = "home" | "results" | "profile";
 type View =
@@ -91,21 +91,18 @@ export default function App() {
   };
 
   if (!inTelegram()) {
-    return <LangContext.Provider value={lang}><div className="page"><div className="card center-text">
-      <div className="big-emoji">📱</div><p>{t("open_in_telegram")}</p></div></div></LangContext.Provider>;
+    return <LangContext.Provider value={lang}><div className="page"><Notice icon="phone"><p>{t("open_in_telegram")}</p></Notice></div></LangContext.Provider>;
   }
   if (error) {
     if (error.status === 403 && error.msg === "blocked") {
-      return <LangContext.Provider value={lang}><div className="page"><div className="card center-text">
-        <div className="big-emoji">⛔</div><p>{t("blocked_text")}</p></div></div></LangContext.Provider>;
+      return <LangContext.Provider value={lang}><div className="page"><Notice icon="ban" tone="bad"><p>{t("blocked_text")}</p></Notice></div></LangContext.Provider>;
     }
     return <LangContext.Provider value={lang}><div className="page"><ErrorBox error={`${t("error")}: ${error.msg}`} onRetry={loadMe} /></div></LangContext.Provider>;
   }
   if (!me) return <LangContext.Provider value={lang}><div className="page"><Spinner /></div></LangContext.Provider>;
   if (me.status === "blocked") {
-    return <LangContext.Provider value={lang}><div className="page"><div className="card center-text">
-      <div className="big-emoji">⛔</div><p>{t("blocked_text")}</p>
-      {me.support_contact && <SupportLink contact={me.support_contact} />}</div></div></LangContext.Provider>;
+    return <LangContext.Provider value={lang}><div className="page"><Notice icon="ban" tone="bad"><p>{t("blocked_text")}</p>
+      {me.support_contact && <SupportLink contact={me.support_contact} />}</Notice></div></LangContext.Provider>;
   }
 
   const isTab = view.name === "home" || view.name === "results" || view.name === "profile";

@@ -238,3 +238,19 @@ aside nav a.active { background: var(--tint); color: var(--accent); box-shadow: 
 .login-card .btn { width: 100%; padding: 13px; }
 .login-card form .btn { margin-top: 4px; }
 @media (max-width: 800px) { .tiles { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
+/* inner pages */
+.alert { background: var(--tint); }
+.alert.error { background: #fbe9e9; }
+.alert.warn { background: #fbf0d9; }
+.alert.ok { background: #e2f2e9; }
+.b-approved, .b-subscriber, .b-active, .b-sent { background: #e2f2e9; }
+.b-pending, .b-scheduled, .b-sending, .b-off { background: #fbf0d9; }
+.b-rejected, .b-blocked, .b-expired, .b-cancelled, .b-interrupted { background: #fbe9e9; }
+th, td { padding: 12px 14px; vertical-align: middle; }
+table.compact td { padding: 7px 8px; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+.empty { background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); padding: 32px 16px; text-align: center; color: var(--muted); }
+.icon { display: inline-grid; place-items: center; border-radius: 8px; }
+.icon:hover { background: var(--tint); color: var(--accent); }
+.tag { padding: 5px 6px 5px 12px; }
+.progress-bar { background: var(--line); }

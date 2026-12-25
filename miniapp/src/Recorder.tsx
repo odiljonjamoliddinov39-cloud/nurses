@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
-import { haptic } from "./ui";
+import { haptic, Icon } from "./ui";
 
 const MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", "audio/aac"];
 
@@ -115,7 +115,7 @@ export default function Recorder({ maxSeconds, onReady, disabled }: {
       {state === "done" && preview && (
         <>
           <audio controls src={preview} />
-          <button className="btn link" onClick={reset} disabled={disabled}>↺ {t("rerecord")}</button>
+          <button className="btn link" onClick={reset} disabled={disabled}><Icon name="redo" size={18} /> {t("rerecord")}</button>
         </>
       )}
       {error && <p className="error-text">{error}</p>}

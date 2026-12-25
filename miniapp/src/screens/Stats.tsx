@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Stats } from "../api";
 import { useT } from "../i18n";
-import { ScoreChip, scoreClass, Section } from "../ui";
+import { Icon, ScoreChip, scoreClass, Section } from "../ui";
 
 /** Progress overview: coverage, average, streak, 14-day trend, weakest topics. Hidden if it can't load. */
 export default function StatsCard() {
@@ -14,10 +14,10 @@ export default function StatsCard() {
   return (
     <>
       <div className="card">
-        <div className="stats">
-          <div><b>{s.answered}/{s.total}</b><span>{t("answered")}</span></div>
+        <div className="stats three">
+          <div><b>{s.answered}<small>/{s.total}</small></b><span>{t("answered")}</span></div>
           <div><b>{s.average ?? "—"}</b><span>{t("average")}</span></div>
-          <div><b>{s.streak > 0 ? `🔥 ${s.streak}` : "—"}</b><span>{s.streak > 0 ? t("streak", { n: s.streak }) : t("streak", { n: 0 })}</span></div>
+          <div><b className="streak">{s.streak > 0 ? <><Icon name="flame" size={24} />{s.streak}</> : "—"}</b><span>{s.streak > 0 ? t("streak", { n: s.streak }) : t("streak", { n: 0 })}</span></div>
         </div>
         <div className="progress"><div style={{ width: `${s.total ? (s.answered / s.total) * 100 : 0}%` }} /></div>
       </div>

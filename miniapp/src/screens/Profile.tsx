@@ -15,10 +15,11 @@ export default function Profile({ me, onLang, onPaywall }: { me: Me; onLang: (l:
 
   return (
     <div>
-      <div className="card">
-        <h2>{me.full_name}</h2>
+      <header className="profile-head">
+        <span className="avatar">{(me.full_name ?? "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
+        <h1>{me.full_name}</h1>
         {me.phone && <p className="muted">{t("phone")}: {me.phone}</p>}
-      </div>
+      </header>
 
       <Section title={t("subscription")}>
         <div className="card">
@@ -34,9 +35,9 @@ export default function Profile({ me, onLang, onPaywall }: { me: Me; onLang: (l:
       </Section>
 
       <Section title={t("language")}>
-        <div className="chips-row">
+        <div className="segmented">
           {LANGS.map((l) => (
-            <button key={l.code} className={`chip-btn ${me.ui_language === l.code ? "active" : ""}`} onClick={() => onLang(l.code)}>
+            <button key={l.code} className={me.ui_language === l.code ? "active" : ""} onClick={() => onLang(l.code)}>
               {l.label}
             </button>
           ))}

@@ -3,7 +3,7 @@ import { api, ApiError, type Attempt, type Me, type MockSet, type QuestionFull }
 import { useT } from "../i18n";
 import Recorder, { type Recording } from "../Recorder";
 import { uploadAnswer } from "../upload";
-import { AuthAudio, ErrorBox, haptic, ScoreChip, ScoreRing, Spinner } from "../ui";
+import { AuthAudio, ErrorBox, haptic, Icon, PageHead, ScoreChip, ScoreRing, Spinner } from "../ui";
 import AttemptView from "./AttemptView";
 
 type Phase = "setup" | "loading" | "answer" | "check" | "result";
@@ -107,13 +107,12 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
   if (phase === "setup" || phase === "loading") {
     return (
       <div>
+        <PageHead icon="cap" title={t("mock_exam")} hint={t("mock_intro")} />
         <div className="card">
-          <h2>🎓 {t("mock_exam")}</h2>
-          <p className="muted">{t("mock_intro")}</p>
           <div className="section-title"><span>{t("mock_count")}</span></div>
-          <div className="chips-row">
+          <div className="segmented">
             {[3, 4, 5].map((n) => (
-              <button key={n} className={`chip-btn ${count === n ? "active" : ""}`} onClick={() => setCount(n)}>{n}</button>
+              <button key={n} className={count === n ? "active" : ""} onClick={() => setCount(n)}>{n}</button>
             ))}
           </div>
         </div>
@@ -131,7 +130,7 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
       <div>
         <div className="card mock-bar">
           <span>{t("question")} {i + 1} / {set.questions.length}</span>
-          <span className={`timer ${left <= 60 ? "urgent" : ""}`}>⏱ {mmss(left)}</span>
+          <span className={`timer ${left <= 60 ? "urgent" : ""}`}><Icon name="clock" size={18} /> {mmss(left)}</span>
         </div>
         <div className="progress"><div style={{ width: `${(i / set.questions.length) * 100}%` }} /></div>
         {!q && !error && <Spinner />}
@@ -149,7 +148,7 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
         {error && <p className="error-text center-text">{error}</p>}
         <div className="sticky-bottom">
           <button className="btn block" disabled={!rec || sending} onClick={() => submit(false)}>
-            {sending ? t("sending") : last ? t("mock_finish") : `${t("mock_next")} →`}
+            {sending ? t("sending") : last ? t("mock_finish") : <>{t("mock_next")} <Icon name="arrow" size={18} /></>}
           </button>
         </div>
       </div>

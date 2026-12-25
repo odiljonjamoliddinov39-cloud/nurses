@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, type LearnItem } from "../api";
 import { useT } from "../i18n";
-import { ErrorBox, haptic, Spinner } from "../ui";
+import { ErrorBox, haptic, Icon, PageHead, Spinner } from "../ui";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 const sourcesOf = (it: LearnItem): number[] => [it.question_audio, it.answer_audio].filter((x): x is number => x != null);
@@ -99,10 +99,7 @@ export default function Learn({ courseId }: { courseId: number }) {
 
   return (
     <div>
-      <div className="card">
-        <h2>🎧 {t("learn_title")}</h2>
-        <p className="muted small">{t("learn_hint")}</p>
-      </div>
+      <PageHead icon="headphones" title={t("learn_title")} hint={t("learn_hint")} />
       {!hasAnyAudio && <div className="card warn">{t("learn_no_audio")}</div>}
 
       <div className="card question-card">
@@ -113,9 +110,9 @@ export default function Learn({ courseId }: { courseId: number }) {
       </div>
 
       <div className="player">
-        <button className="btn secondary" onClick={() => go(-1)} disabled={idx === 0} aria-label="previous">⏮</button>
-        <button className="btn play" onClick={toggle} disabled={!hasAnyAudio} aria-label="play">{playing ? "⏸" : "▶"}</button>
-        <button className="btn secondary" onClick={() => go(1)} disabled={idx === items.length - 1} aria-label="next">⏭</button>
+        <button className="btn secondary" onClick={() => go(-1)} disabled={idx === 0} aria-label="previous"><Icon name="prev" fill /></button>
+        <button className="btn play" onClick={toggle} disabled={!hasAnyAudio} aria-label="play"><Icon name={playing ? "pause" : "play"} size={28} fill /></button>
+        <button className="btn secondary" onClick={() => go(1)} disabled={idx === items.length - 1} aria-label="next"><Icon name="next" fill /></button>
       </div>
       <div className="player-opts">
         <button className="chip-btn" onClick={cycleSpeed}>{t("learn_speed")}: {speed}×</button>
@@ -130,7 +127,7 @@ export default function Learn({ courseId }: { courseId: number }) {
             <button className={`qitem ${j === idx ? "current" : ""}`} onClick={() => { setIdx(j); setStage(0); }}>
               <span className="qnum">{it.number}</span>
               <span className="qtext">{it.text}</span>
-              {sourcesOf(it).length > 0 && <span className="lock">🔊</span>}
+              {sourcesOf(it).length > 0 && <span className="lock"><Icon name="volume" size={18} /></span>}
             </button>
           </li>
         ))}
