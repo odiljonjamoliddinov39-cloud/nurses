@@ -67,6 +67,8 @@ export interface Course { id: number; name: I18n; description: I18n | null; ques
 export interface QuestionItem {
   id: number; number: number; text: string; topic_id: number | null;
   locked: boolean; free: boolean; best_score: number | null; attempts: number; favourite: boolean;
+  /** Checked by the server, so it is answered inside a quiz. */
+  quiz: boolean;
 }
 export interface CourseQuestions {
   course: { id: number; name: I18n }; full_access: boolean;
@@ -101,7 +103,10 @@ export interface Stats {
   weakest_topics: { topic: string; avg: number; answered: number }[];
 }
 export interface TestQuestion { id: number; number: number; text: string; answer_type: AnswerType; options: Option[] }
-export interface McqResult { correct: boolean; correct_option_ids: number[]; correct_answer: string; explanation: string | null }
+export interface QuizResult {
+  correct: number; total: number;
+  items: { question_id: number; number: number; text: string; correct: boolean; your_answer: string; correct_answer: string; explanation: string | null }[];
+}
 export interface MockSet {
   questions: { id: number; number: number }[]; total_seconds: number; per_answer_seconds: number;
 }

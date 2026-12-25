@@ -5,7 +5,7 @@ import AttemptView from "./screens/AttemptView";
 import Home from "./screens/Home";
 import Learn from "./screens/Learn";
 import Mock from "./screens/Mock";
-import TestMode from "./screens/Test";
+import Quiz from "./screens/Quiz";
 import Paywall from "./screens/Paywall";
 import Profile, { SupportLink } from "./screens/Profile";
 import QuestionScreen from "./screens/Question";
@@ -20,7 +20,7 @@ type View =
   | { name: "paywall" }
   | { name: "mock"; courseId: number }
   | { name: "learn"; courseId: number }
-  | { name: "test"; courseId: number };
+  | { name: "test"; courseId: number; startId?: number };
 
 const browserLang = (): Lang => {
   const l = navigator.language?.slice(0, 2);
@@ -85,7 +85,8 @@ export default function App() {
       const data = await api<CourseQuestions>(`/courses/${courseId}/questions`);
       const i = data.questions.findIndex((q) => q.id === questionId);
       const next = data.questions.slice(i + 1).find((q) => !q.locked);
-      if (next) replace({ name: "question", id: next.id });
+      if (next?.quiz) replace({ name: "test", courseId, startId: next.id });
+      else if (next) replace({ name: "question", id: next.id });
       else { setStack([{ name: "home" }]); loadMe(); }
     } catch { setStack([{ name: "home" }]); }
   };
@@ -113,7 +114,7 @@ export default function App() {
         {!tg()?.BackButton && stack.length > 1 && <button className="btn link back" onClick={back} aria-label="back"><Icon name="back" size={22} /></button>}
         {view.name === "home" && (
           <Home key={me.course_id ?? 0} me={me} onCourse={setCourse}
-            onOpen={(id) => push({ name: "question", id })} onPaywall={() => push({ name: "paywall" })}
+            onOpen={(id) => push({ name: "question", id })} onQuiz={(courseId, startId) => push({ name: "test", courseId, startId })} onPaywall={() => push({ name: "paywall" })}
             onMock={(courseId) => push({ name: "mock", courseId })} onLearn={(courseId) => push({ name: "learn", courseId })}
             onTest={(courseId) => push({ name: "test", courseId })} />
         )}
@@ -127,7 +128,7 @@ export default function App() {
         )}
         {view.name === "learn" && <Learn courseId={view.courseId} />}
         {view.name === "test" && (
-          <TestMode key={view.courseId} courseId={view.courseId} onPaywall={() => replace({ name: "paywall" })}
+          <Quiz key={`${view.courseId}-${view.startId}`} courseId={view.courseId} startId={view.startId}
             onExit={() => { setStack([{ name: "home" }]); loadMe(); }} />
         )}
         {view.name === "question" && (
@@ -137,7 +138,8 @@ export default function App() {
         )}
         {view.name === "attempt" && (
           <AttemptView key={view.id} id={view.id} initial={view.initial}
-            onAgain={(qid) => replace({ name: "question", id: qid })}
+            onAgain={(a) => replace(a.answer_type === "paragraph" ? { name: "question", id: a.question.id }
+              : { name: "test", courseId: a.question.course_id, startId: a.question.id })}
             onNext={stack.length > 1 && stack[0].name === "home" && view.initial
               ? () => nextAfter(view.initial!.question.id, view.initial!.question.course_id) : undefined}
             onList={() => { setStack([{ name: "home" }]); loadMe(); }} />

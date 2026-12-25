@@ -3,8 +3,8 @@ import { api, type Course, type CourseQuestions, type Me } from "../api";
 import { fmtDate, pick, useLang, useT } from "../i18n";
 import { ErrorBox, haptic, Icon, ScoreChip, scoreClass, Spinner } from "../ui";
 
-export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn, onTest }: {
-  me: Me; onOpen: (questionId: number) => void; onPaywall: () => void; onCourse: (id: number) => void;
+export default function Home({ me, onOpen, onQuiz, onPaywall, onCourse, onMock, onLearn, onTest }: {
+  me: Me; onOpen: (questionId: number) => void; onQuiz: (courseId: number, startId: number) => void; onPaywall: () => void; onCourse: (id: number) => void;
   onMock: (courseId: number) => void; onLearn: (courseId: number) => void; onTest: (courseId: number) => void;
 }) {
   const t = useT();
@@ -67,6 +67,8 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
       {data && (() => {
         const answered = data.questions.filter((q) => q.best_score != null);
         const avg = answered.length ? answered.reduce((s, q) => s + (q.best_score ?? 0), 0) / answered.length : null;
+        const open = (q: (typeof data.questions)[number]) =>
+          q.locked ? onPaywall() : q.quiz ? onQuiz(data.course.id, q.id) : onOpen(q.id);
         const hasOpen = data.questions.some((q) => !q.locked);
         const resume = data.questions.find((q) => !q.locked && q.best_score == null);
         return (
@@ -83,7 +85,7 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
                   <button key={q.id} tabIndex={-1} title={`${q.number}`}
                     className={`cell c-${q.locked ? "locked" : scoreClass(q.best_score)}`}
                     style={{ "--turn": `${(q.number % 4) * 90}deg` } as CSSProperties}
-                    onClick={() => (q.locked ? onPaywall() : onOpen(q.id))} />
+                    onClick={() => open(q)} />
                 ))}
               </div>
               <div className="legend">
@@ -91,7 +93,7 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
                 <span><i className="cell c-low" />0–2</span><span><i className="cell c-none" />{t("filter_new")}</span>
               </div>
               {hasOpen && (
-                <button className="continue" onClick={() => (resume ? onOpen(resume.id) : setAllDone(true))}>
+                <button className="continue" onClick={() => (resume ? open(resume) : setAllDone(true))}>
                   <span><b>{t("continue_btn")}</b>{resume && <small>{t("question")} {resume.number}</small>}</span>
                   <span className="go"><Icon name="play" size={18} fill /></span>
                 </button>
@@ -121,7 +123,7 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
             <ul className="qlist">
               {data.questions.map((q) => (
                 <li key={q.id} className="qrow">
-                  <button className={`qitem ${q.locked ? "locked" : ""}`} onClick={() => (q.locked ? onPaywall() : onOpen(q.id))}>
+                  <button className={`qitem ${q.locked ? "locked" : ""}`} onClick={() => open(q)}>
                     <span className="qnum">{q.number}</span>
                     <span className="qtext">{q.text}</span>
                     {q.locked ? <span className="lock"><Icon name="lock" size={18} /></span> : <ScoreChip score={q.best_score} />}
