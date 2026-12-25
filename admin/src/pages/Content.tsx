@@ -7,7 +7,11 @@ interface Topic { id: number; name: string; order: number }
 interface Course { id: number; name: I18n; description: I18n | null; is_published: boolean; questions: number; topics: Topic[] }
 interface KP { id?: number; text: string; weight: number }
 interface Opt { id?: number; text: string; is_correct: boolean }
+type Kind = "choice" | "checkbox" | "short" | "paragraph";
+const KINDS: [Kind, string][] = [["choice", "Multiple choice"], ["checkbox", "Checkboxes"], ["short", "Short answer"], ["paragraph", "Paragraph"]];
+const kindLabel = (k: Kind) => KINDS.find(([v]) => v === k)![1];
 interface Q {
+  answer_type: Kind;
   id: number; course_id: number; topic_id: number | null; number: number; text: string; model_answer: string;
   explanation: string | null; is_active: boolean; question_audio: number | null; answer_audio: number | null; key_points: KP[]; mcq_options: Opt[];
 }
@@ -201,7 +205,7 @@ function Questions({ course, onChange }: { course: Course; onChange: () => void 
           <button className="btn secondary small" onClick={() => download("/admin/import-template", "questions-template.xlsx")}>{t("Excel template")}</button>
           <button className="btn secondary small" onClick={() => file.current?.click()}>{t("Import Excel")}</button>
           <button className="btn secondary small" onClick={() => download(`/admin/courses/${course.id}/export`, `questions-${course.id}.xlsx`)}>{t("Export Excel")}</button>
-          <button className="btn small" onClick={() => setEdit({ course_id: course.id, number: nextNumber, text: "", model_answer: "", key_points: [], is_active: true, topic_id: null })}>{t("+ Question")}</button>
+          <button className="btn small" onClick={() => setEdit({ course_id: course.id, number: nextNumber, text: "", model_answer: "", key_points: [], is_active: true, topic_id: null, answer_type: "choice", mcq_options: [{ text: "", is_correct: true }, { text: "", is_correct: false }] })}>{t("+ Question")}</button>
           <input ref={file} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
         </div>
       </div>
@@ -214,15 +218,15 @@ function Questions({ course, onChange }: { course: Course; onChange: () => void 
       <Err msg={error} />
       {!data ? <Loading /> : data.length === 0 ? <div className="empty">{t("No questions yet. Add one or import an Excel file.")}</div> : (
         <table>
-          <thead><tr><th>#</th><th>{t("Question")}</th><th>{t("Topic")}</th><th>{t("Key points")}</th><th>{t("Test")}</th><th>{t("Audio")}</th><th /></tr></thead>
+          <thead><tr><th>#</th><th>{t("Question")}</th><th>{t("Topic")}</th><th>{t("Type")}</th><th>{t("Audio")}</th><th /></tr></thead>
           <tbody>
             {shown.map((q) => (
               <tr key={q.id} className={`clickable ${q.is_active ? "" : "dim"}`} onClick={() => setEdit(q)}>
                 <td>{q.number}</td>
                 <td className="clip">{q.text}{!q.is_active && <span className="muted small"> {t("(hidden)")}</span>}</td>
                 <td>{topicName(q.topic_id)}</td>
-                <td>{q.key_points.length || <span className="warn-text">0</span>}</td>
-                <td>{q.mcq_options.length ? "✔" : <span className="muted">—</span>}</td>
+                <td>{t(kindLabel(q.answer_type))}
+                  {q.answer_type === "paragraph" && !q.key_points.length && <div className="warn-text small">{t("no key points")}</div>}</td>
                 <td>{q.question_audio ? <Icon name="volume" size={16} /> : null} {q.answer_audio ? <Icon name="headphones" size={16} /> : null}</td>
                 <td><button className="btn small">{t("Edit")}</button></td>
               </tr>
@@ -230,12 +234,22 @@ function Questions({ course, onChange }: { course: Course; onChange: () => void 
           </tbody>
         </table>
       )}
-      {edit && <QuestionModal q={edit} course={course} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} />}
+      {edit && <QuestionModal key={edit.id ?? `new-${edit.number}`} q={edit} course={course} onClose={() => setEdit(null)}
+        onDuplicate={(copy) => setEdit({ ...copy, number: Math.max(nextNumber, (copy.number ?? 0) + 1) })}
+        onSaved={(another) => {
+          // "Save and add another" keeps the type and topic and opens an empty question.
+          setEdit(another ? { course_id: course.id, number: Math.max(nextNumber, (another.number ?? 0) + 1), text: "", model_answer: "", key_points: [], is_active: true,
+            topic_id: another.topic_id, answer_type: another.answer_type,
+            mcq_options: another.answer_type === "short" ? [{ text: "", is_correct: true }] : [{ text: "", is_correct: true }, { text: "", is_correct: false }] } : null);
+          refresh();
+        }} />}
     </div>
   );
 }
 
-function QuestionModal({ q, course, onClose, onSaved }: { q: Partial<Q>; course: Course; onClose: () => void; onSaved: () => void }) {
+function QuestionModal({ q, course, onClose, onSaved, onDuplicate }: {
+  q: Partial<Q>; course: Course; onClose: () => void; onSaved: (another?: Partial<Q>) => void; onDuplicate: (copy: Partial<Q>) => void;
+}) {
   const [f, setF] = useState<Partial<Q>>({ ...q, key_points: (q.key_points ?? []).map((k) => ({ ...k })), mcq_options: (q.mcq_options ?? []).map((o) => ({ ...o })) });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -244,22 +258,34 @@ function QuestionModal({ q, course, onClose, onSaved }: { q: Partial<Q>; course:
   const [generating, setGenerating] = useState<"question" | "answer" | null>(null);
   const voice = useLoad(() => api<{ configured: boolean }>("/admin/tts/status"));
   const kps = f.key_points ?? [];
+  const kind: Kind = f.answer_type ?? "paragraph";
   const opts = f.mcq_options ?? [];
   const setOpt = (i: number, patch: Partial<Opt>) => setF({ ...f, mcq_options: opts.map((o, j) => (j === i ? { ...o, ...patch } : o)) });
-  const pickCorrect = (i: number) => setF({ ...f, mcq_options: opts.map((o, j) => ({ ...o, is_correct: j === i })) });
+  const markCorrect = (i: number) => setF({ ...f, mcq_options: opts.map((o, j) =>
+    kind === "checkbox" ? (j === i ? { ...o, is_correct: !o.is_correct } : o) : { ...o, is_correct: j === i }) });
+  const addOption = () => { if (opts.length < 10) setF({ ...f, mcq_options: [...opts, { text: "", is_correct: kind === "short" }] }); };
+  const changeKind = (next: Kind) => {
+    let list = opts;
+    if (next === "choice") { const first = Math.max(0, list.findIndex((o) => o.is_correct)); list = list.map((o, j) => ({ ...o, is_correct: j === first })); }
+    if (next === "short") list = list.filter((o) => o.is_correct).map((o) => ({ ...o, is_correct: true }));
+    const min = next === "paragraph" ? 0 : next === "short" ? 1 : 2;
+    while (list.length < min) list = [...list, { text: "", is_correct: next === "short" || (next === "choice" && !list.length) }];
+    setF({ ...f, answer_type: next, mcq_options: list });
+  };
   const setKp = (i: number, patch: Partial<KP>) => setF({ ...f, key_points: kps.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
 
-  const save = async () => {
+  const save = async (another = false) => {
     setBusy(true); setMsg("");
     const body = {
+      answer_type: kind,
       course_id: course.id, topic_id: f.topic_id ?? null, number: f.number, text: f.text ?? "",
       model_answer: f.model_answer ?? "", explanation: f.explanation ?? "", is_active: f.is_active ?? true,
       key_points: kps.filter((k) => k.text.trim()).map((k) => ({ text: k.text, weight: k.weight || 1 })),
-      mcq_options: opts.filter((o) => o.text.trim()).map((o) => ({ text: o.text, is_correct: o.is_correct })),
+      mcq_options: kind === "paragraph" ? [] : opts.filter((o) => o.text.trim()).map((o) => ({ text: o.text, is_correct: o.is_correct })),
     };
     try {
       if (q.id) await put(`/admin/questions/${q.id}`, body); else await post("/admin/questions", body);
-      onSaved();
+      onSaved(another ? f : undefined);
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const remove = async () => {
@@ -304,31 +330,48 @@ function QuestionModal({ q, course, onClose, onSaved }: { q: Partial<Q>; course:
           <label className="check" style={{ alignSelf: "flex-end" }}><input type="checkbox" checked={f.is_active ?? true}
             onChange={(e) => setF({ ...f, is_active: e.target.checked })} /> {t("Active")}</label>
         </div>
-        <label>{t("Question *")}<textarea rows={3} value={f.text ?? ""} onChange={(e) => setF({ ...f, text: e.target.value })} /></label>
-        <label>{t("Model answer")}<textarea rows={6} value={f.model_answer ?? ""} onChange={(e) => setF({ ...f, model_answer: e.target.value })} /></label>
-        <fieldset>
-          <legend>{t("Key points (what a good answer must mention; weight = importance)")}</legend>
-          {kps.map((k, i) => (
-            <div key={i} className="row gap kp-row">
-              <input style={{ flex: 1 }} value={k.text} onChange={(e) => setKp(i, { text: e.target.value })} placeholder={t("Point {n}", { n: i + 1 })} />
-              <input type="number" min={0.5} step={0.5} value={k.weight} onChange={(e) => setKp(i, { weight: +e.target.value })} style={{ width: 70 }} title={t("weight")} />
-              <button className="icon" onClick={() => setF({ ...f, key_points: kps.filter((_, j) => j !== i) })}><Icon name="x" size={14} /></button>
-            </div>
-          ))}
-          <button className="btn small secondary" onClick={() => setF({ ...f, key_points: [...kps, { text: "", weight: 1 }] })}>{t("+ Key point")}</button>
-        </fieldset>
-        <fieldset>
-          <legend>{t("Test mode (multiple choice, optional: leave empty to keep this question out of tests)")}</legend>
-          {opts.map((o, i) => (
-            <div key={i} className="row gap kp-row">
-              <input type="radio" name="correct" checked={o.is_correct} onChange={() => pickCorrect(i)} title={t("correct answer")} />
-              <input style={{ flex: 1 }} value={o.text} onChange={(e) => setOpt(i, { text: e.target.value })} placeholder={t("Option {n}", { n: i + 1 })} />
-              <button className="icon" onClick={() => setF({ ...f, mcq_options: opts.filter((_, j) => j !== i) })}><Icon name="x" size={14} /></button>
-            </div>
-          ))}
-          {opts.length < 6 && <button className="btn small secondary" onClick={() => setF({ ...f, mcq_options: [...opts, { text: "", is_correct: opts.length === 0 }] })}>{t("+ Option")}</button>}
-          {opts.length > 0 && <p className="muted small">{t("Select the radio button next to the one correct option. 2 to 6 options. The explanation below is shown after the user answers.")}</p>}
-        </fieldset>
+        <div className="row gap wrap q-head">
+          <label style={{ flex: "1 1 320px" }}>{t("Question *")}<textarea rows={2} value={f.text ?? ""} onChange={(e) => setF({ ...f, text: e.target.value })} /></label>
+          <label style={{ flex: "0 1 200px" }}>{t("Answer type")}
+            <select value={kind} onChange={(e) => changeKind(e.target.value as Kind)}>
+              {KINDS.map(([v, label]) => <option key={v} value={v}>{t(label)}</option>)}
+            </select>
+          </label>
+        </div>
+        {kind !== "paragraph" ? (
+          <fieldset>
+            <legend>{t(kind === "short" ? "Accepted answers" : "Options")}</legend>
+            {opts.map((o, i) => (
+              <div key={i} className="row gap kp-row">
+                {kind !== "short" && <input type={kind === "choice" ? "radio" : "checkbox"} name="correct" checked={o.is_correct}
+                  onChange={() => markCorrect(i)} title={t("correct answer")} />}
+                <input style={{ flex: 1 }} value={o.text} autoFocus={i > 0 && !o.text && i === opts.length - 1}
+                  onChange={(e) => setOpt(i, { text: e.target.value })} placeholder={t("Option {n}", { n: i + 1 })}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOption(); } }} />
+                <button className="icon" aria-label={t("Delete")} onClick={() => setF({ ...f, mcq_options: opts.filter((_, j) => j !== i) })}><Icon name="x" size={14} /></button>
+              </div>
+            ))}
+            {opts.length < 10 && <button className="btn small secondary" onClick={addOption}>{t(kind === "short" ? "+ Accepted answer" : "+ Option")}</button>}
+            <p className="muted small">{t(kind === "choice" ? "Mark the one correct option. Press Enter to add the next option."
+              : kind === "checkbox" ? "Tick every correct option; the user must pick exactly those. Press Enter to add the next option."
+              : "The typed answer must match one of these. Capital letters and punctuation at the end are ignored.")}</p>
+          </fieldset>
+        ) : (
+          <>
+            <label>{t("Model answer")}<textarea rows={6} value={f.model_answer ?? ""} onChange={(e) => setF({ ...f, model_answer: e.target.value })} /></label>
+            <fieldset>
+              <legend>{t("Key points (what a good answer must mention; weight = importance)")}</legend>
+              {kps.map((k, i) => (
+                <div key={i} className="row gap kp-row">
+                  <input style={{ flex: 1 }} value={k.text} onChange={(e) => setKp(i, { text: e.target.value })} placeholder={t("Point {n}", { n: i + 1 })} />
+                  <input type="number" min={0.5} step={0.5} value={k.weight} onChange={(e) => setKp(i, { weight: +e.target.value })} style={{ width: 70 }} title={t("weight")} />
+                  <button className="icon" aria-label={t("Delete")} onClick={() => setF({ ...f, key_points: kps.filter((_, j) => j !== i) })}><Icon name="x" size={14} /></button>
+                </div>
+              ))}
+              <button className="btn small secondary" onClick={() => setF({ ...f, key_points: [...kps, { text: "", weight: 1 }] })}>{t("+ Key point")}</button>
+            </fieldset>
+          </>
+        )}
         <label>{t("Explanation (optional)")}<textarea rows={2} value={f.explanation ?? ""} onChange={(e) => setF({ ...f, explanation: e.target.value })} /></label>
         {q.id ? (
           <fieldset>
@@ -357,7 +400,10 @@ function QuestionModal({ q, course, onClose, onSaved }: { q: Partial<Q>; course:
         ) : <p className="muted small">{t("Save the question first to add audio.")}</p>}
         <Err msg={msg} />
         <div className="row gap">
-          <button className="btn" onClick={save} disabled={busy || !f.text?.trim() || !f.number}>{t("Save")}</button>
+          <button className="btn" onClick={() => save()} disabled={busy || !f.text?.trim() || !f.number}>{t("Save")}</button>
+          <button className="btn secondary" onClick={() => save(true)} disabled={busy || !f.text?.trim() || !f.number}>{t("Save and add another")}</button>
+          {q.id && <button className="btn secondary" onClick={() => onDuplicate({ ...f, id: undefined, question_audio: null, answer_audio: null,
+            mcq_options: opts.map((o) => ({ text: o.text, is_correct: o.is_correct })), key_points: kps.map((k) => ({ text: k.text, weight: k.weight })) })}>{t("Duplicate")}</button>}
           {q.id && <button className="btn danger" onClick={remove}>{t("Delete")}</button>}
         </div>
       </div>

@@ -321,12 +321,12 @@ async def test_test_mode_mcq(client):
                 "mcq_options": options}
 
     good = [{"text": "Right", "is_correct": True}, {"text": "Wrong 1"}, {"text": "Wrong 2"}]
-    # validation: need 2-6 options, exactly one correct, all different
+    # validation: need 2-10 options, exactly one correct, all different
     for bad in ([{"text": "only", "is_correct": True}],
                 [{"text": "a", "is_correct": True}, {"text": "b", "is_correct": True}],
                 [{"text": "a"}, {"text": "b"}],
                 [{"text": "a", "is_correct": True}, {"text": "A"}],
-                [{"text": str(i), "is_correct": i == 0} for i in range(7)]):
+                [{"text": str(i), "is_correct": i == 0} for i in range(11)]):
         assert (await client.put(f"/admin/questions/{qids[0]}", headers=A, json=body(1, bad))).status_code == 400
     assert (await client.put(f"/admin/questions/{qids[0]}", headers=A, json=body(1, good, explanation="Because."))).status_code == 200
     assert (await client.put(f"/admin/questions/{qids[1]}", headers=A, json=body(2, good))).status_code == 200
@@ -348,7 +348,8 @@ async def test_test_mode_mcq(client):
     wrong = next(o["id"] for o in q1["options"] if o["text"] == "Wrong 1")
 
     r = (await client.post(f"/questions/{qids[0]}/mcq-answer", headers=U, json={"option_id": wrong})).json()
-    assert r == {"correct": False, "correct_option_id": right, "explanation": "Because."}
+    assert r == {"correct": False, "correct_option_id": right, "correct_option_ids": [right],
+                 "correct_answer": "Right", "explanation": "Because."}
     assert (await client.post(f"/questions/{qids[0]}/mcq-answer", headers=U, json={"option_id": right})).json()["correct"] is True
     assert (await client.post(f"/questions/{qids[0]}/mcq-answer", headers=U, json={"option_id": 999999})).status_code == 400
     # an option of another question is not accepted, and a locked question cannot be probed for its answer
@@ -361,6 +362,56 @@ async def test_test_mode_mcq(client):
     assert (await client.delete(f"/admin/questions/{qids[0]}", headers=A)).status_code == 200
     after = (await client.get(f"/courses/{cid}/test?count=10", headers=U)).json()["questions"]
     assert {q["id"] for q in after} == {qids[1], qids[3]}  # q1 is gone; q4 became one of the 3 free questions
+
+
+async def test_answer_types(client):
+    """Checkboxes, short and paragraph questions, answered by typing or picking."""
+    A = {"Authorization": "Bearer " + (await client.post("/admin/login", json=widget(ADMIN))).json()["token"]}
+    cid, _, qids = await seed_course(client, A, n=3)
+    U = init_data(77)
+
+    async def put(i, **kw):
+        return await client.put(f"/admin/questions/{qids[i]}", headers=A,
+                                json={"course_id": cid, "number": i + 1, "text": f"Q{i + 1}?", **kw})
+
+    two = [{"text": "a", "is_correct": True}, {"text": "b", "is_correct": True}, {"text": "c"}]
+    assert (await put(0, answer_type="checkbox", mcq_options=[{"text": "a"}, {"text": "b"}])).status_code == 400
+    assert (await put(1, answer_type="short", mcq_options=[])).status_code == 400
+    assert (await put(0, answer_type="checkbox", mcq_options=two)).status_code == 200
+    assert (await put(1, answer_type="short", mcq_options=[{"text": "Qo'l yuvish"}])).status_code == 200
+    assert (await put(2, answer_type="paragraph", model_answer="Model", mcq_options=two)).status_code == 200
+
+    q = (await client.get(f"/questions/{qids[0]}", headers=U)).json()
+    assert q["answer_type"] == "checkbox" and all(set(o) == {"id", "text"} for o in q["options"])
+    assert (await client.get(f"/questions/{qids[1]}", headers=U)).json()["options"] == []  # accepted answers stay secret
+    ids = {o["text"]: o["id"] for o in q["options"]}
+
+    async def answer(i, **data):
+        return await client.post("/attempts", headers=U, data={"question_id": str(qids[i]), **data})
+
+    assert (await answer(0)).status_code == 400
+    assert (await answer(0, option_ids=["999999"])).status_code == 400
+    part = (await answer(0, option_ids=[str(ids["a"])])).json()
+    assert part["score"] == 0 and part["state"] == "graded" and part["correct_answer"] == "a; b"
+    full = (await answer(0, option_ids=[str(ids["a"]), str(ids["b"])])).json()
+    assert full["score"] == 5 and full["transcript"] == "a; b" and full["graded_by"] == "auto"
+    assert (await client.post(f"/attempts/{full['id']}/self-grade", headers=U, json={"score": 1})).status_code == 409
+
+    assert (await answer(1, text="  QO\u2018L   yuvish. ")).json()["score"] == 5
+    assert (await answer(1, text="boshqa")).json()["score"] == 0
+
+    assert (await answer(2, text="   ")).status_code == 400
+    p = (await answer(2, text="my own words")).json()
+    assert p["state"] == "recorded" and p["transcript"] == "my own words" and p["audio"] is None
+    assert (await client.post(f"/attempts/{p['id']}/self-grade", headers=U, json={"score": 3})).json()["score"] == 3
+
+    quiz = (await client.get(f"/courses/{cid}/test?count=10", headers=U)).json()["questions"]
+    assert {x["id"] for x in quiz} == {qids[0], qids[1]}  # paragraph questions are not in the quiz
+    r = await client.post(f"/questions/{qids[0]}/mcq-answer", headers=U, json={"option_ids": [ids["b"], ids["a"]]})
+    assert r.json()["correct"] is True
+    r = await client.post(f"/questions/{qids[1]}/mcq-answer", headers=U, json={"text": "nope"})
+    assert r.json() == {"correct": False, "correct_option_id": None, "correct_option_ids": [],
+                        "correct_answer": "Qo'l yuvish", "explanation": None}
 
 
 async def pay_and_approve(client, A, U, plan_id):

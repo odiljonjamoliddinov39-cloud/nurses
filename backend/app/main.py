@@ -28,6 +28,7 @@ MIGRATIONS = [
     "ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ",
     "ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS promo_code VARCHAR(32)",
     "ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS discount INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE questions ADD COLUMN IF NOT EXISTS answer_type VARCHAR(16)",
     # a restart in the middle of a send must not resend: mark it interrupted instead
     "UPDATE broadcasts SET status = 'interrupted' WHERE status = 'sending'",
 ]

@@ -4,11 +4,12 @@ import random
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from ..answers import AUTO_TYPES, OPTION_TYPES, answer_type, check, correct_answer, usable
 from ..db import SessionLocal, get_session
 from ..grading import AIError, gemini_grade, self_check_score
 from ..models import (Attempt, AttemptState, Course, Favourite, KeyPoint, McqOption, PaymentRequest, PaymentStatus, Plan,
@@ -140,9 +141,22 @@ async def get_question(question_id: int, user: User = Depends(current_user),
     allowed = await can_answer(session, user, q)
     topic = await session.get(Topic, q.topic_id) if q.topic_id else None
     fav = await session.get(Favourite, (user.id, q.id)) is not None
+    opts = await options_of(session, q.id)
+    kind = answer_type(q, opts)
     return {"id": q.id, "number": q.number, "course_id": q.course_id, "text": q.text,
+            "answer_type": kind, "options": public_options(kind, opts) if allowed else [],
             "topic": topic.name if topic else None, "locked": not allowed, "favourite": fav,
             "question_audio": file_id(q.question_audio) if allowed else None}
+
+
+async def options_of(session: AsyncSession, question_id: int) -> list[McqOption]:
+    return list((await session.execute(select(McqOption).where(McqOption.question_id == question_id)
+                                       .order_by(McqOption.id))).scalars())
+
+
+def public_options(kind: str, options: list[McqOption]) -> list[dict]:
+    """Choices without saying which are right; a short question's accepted answers are never sent."""
+    return [{"id": o.id, "text": o.text} for o in options] if kind in OPTION_TYPES else []
 
 
 # ---------------------------------------------------------------- favourites, stats, mock exam, learn mode
@@ -275,35 +289,42 @@ async def learn_playlist(course_id: int, user: User = Depends(current_user),
     """Question + model answer (text and audio) for listening mode; only what the user may open."""
     qs = await accessible_questions(session, user, course_id)
     topics = dict((await session.execute(select(Topic.id, Topic.name).where(Topic.course_id == course_id))).all())
+    ids = [q.id for q in qs]
+    right: dict[int, list[McqOption]] = {}
+    for o in (await session.execute(select(McqOption).where(McqOption.question_id.in_(ids)))).scalars():
+        right.setdefault(o.question_id, []).append(o)
     return {"items": [{
         "id": q.id, "number": q.number, "text": q.text, "topic": topics.get(q.topic_id),
-        "model_answer": q.model_answer, "question_audio": file_id(q.question_audio),
+        "model_answer": q.model_answer or correct_answer(right.get(q.id, [])), "question_audio": file_id(q.question_audio),
         "answer_audio": file_id(q.answer_audio)} for q in qs]}
 
 
 class McqAnswer(BaseModel):
-    option_id: int
+    option_id: int | None = None
+    option_ids: list[int] = []
+    text: str = Field(default="", max_length=500)
 
 
 @router.get("/courses/{course_id}/test")
 async def test_set(course_id: int, count: int = 10, user: User = Depends(current_user),
                    session: AsyncSession = Depends(get_session)):
-    """Multiple-choice test: random accessible questions that have options. Correct answers are not sent."""
+    """A random quiz of the questions the server can check. Correct answers are not sent."""
     qs = await accessible_questions(session, user, course_id)
     ids = [q.id for q in qs]
-    opts = (await session.execute(select(McqOption).where(McqOption.question_id.in_(ids)))).scalars().all() if ids else []
+    opts = (await session.execute(select(McqOption).where(McqOption.question_id.in_(ids))
+                                  .order_by(McqOption.id))).scalars().all() if ids else []
     by_q: dict[int, list[McqOption]] = {}
     for o in opts:
         by_q.setdefault(o.question_id, []).append(o)
-    usable = [q for q in qs if len(by_q.get(q.id, [])) >= 2 and sum(o.is_correct for o in by_q[q.id]) == 1]
-    picked = random.sample(usable, min(max(count, 1), 30, len(usable)))
+    pool = [q for q in qs if usable(answer_type(q, by_q.get(q.id, [])), by_q.get(q.id, []))]
+    picked = random.sample(pool, min(max(count, 1), 30, len(pool)))
     out = []
     for q in picked:
-        options = by_q[q.id][:]
+        kind = answer_type(q, by_q[q.id])
+        options = public_options(kind, by_q[q.id])
         random.shuffle(options)
-        out.append({"id": q.id, "number": q.number, "text": q.text,
-                    "options": [{"id": o.id, "text": o.text} for o in options]})
-    return {"questions": out, "available": len(usable)}
+        out.append({"id": q.id, "number": q.number, "text": q.text, "answer_type": kind, "options": options})
+    return {"questions": out, "available": len(pool)}
 
 
 @router.post("/questions/{question_id}/mcq-answer")
@@ -316,20 +337,26 @@ async def mcq_answer(question_id: int, body: McqAnswer, user: User = Depends(cur
         raise HTTPException(404, "question not found")
     if not await can_answer(session, user, q):
         raise HTTPException(402, "subscription required")
-    opts = (await session.execute(select(McqOption).where(McqOption.question_id == q.id))).scalars().all()
-    chosen = next((o for o in opts if o.id == body.option_id), None)
-    right = next((o for o in opts if o.is_correct), None)
-    if chosen is None or right is None:
+    opts = await options_of(session, q.id)
+    kind = answer_type(q, opts)
+    ids = body.option_ids or ([body.option_id] if body.option_id is not None else [])
+    result = check(kind, opts, ids, body.text) if usable(kind, opts) else None
+    if result is None:
         raise HTTPException(400, "unknown option")
-    return {"correct": chosen.id == right.id, "correct_option_id": right.id, "explanation": q.explanation}
+    right = [o.id for o in opts if o.is_correct] if kind in OPTION_TYPES else []
+    return {"correct": result[0], "correct_option_id": right[0] if right else None, "correct_option_ids": right,
+            "correct_answer": correct_answer(opts), "explanation": q.explanation}
 
 
 # ---------------------------------------------------------------- attempts
 
 async def attempt_detail(session: AsyncSession, a: Attempt) -> dict:
-    q = (await session.execute(select(Question).options(selectinload(Question.key_points))
+    q = (await session.execute(select(Question).options(selectinload(Question.key_points),
+                                                        selectinload(Question.mcq_options))
                                .where(Question.id == a.question_id))).scalar_one()
+    kind = answer_type(q, q.mcq_options)
     return {
+        "answer_type": kind, "correct_answer": correct_answer(q.mcq_options) if kind in AUTO_TYPES else None,
         "id": a.id, "state": a.state.value, "created_at": a.created_at,
         "question": {"id": q.id, "number": q.number, "text": q.text, "course_id": q.course_id},
         "model_answer": q.model_answer, "explanation": q.explanation,
@@ -356,11 +383,12 @@ async def run_ai_grading(attempt_id: int) -> None:
                                    .where(Question.id == a.question_id))).scalar_one()
         audio = await session.get(StoredFile, file_id(a.audio_file)) if file_id(a.audio_file) else None
         try:
-            if audio is None:
-                raise AIError("no audio")
+            if audio is None and not a.transcript:
+                raise AIError("no answer")
             res = await gemini_grade(
-                api_key=s["gemini_api_key"], model=s["gemini_model"], audio=audio.data,
-                content_type=audio.content_type, question=q.text, model_answer=q.model_answer,
+                api_key=s["gemini_api_key"], model=s["gemini_model"], audio=audio.data if audio else None,
+                content_type=audio.content_type if audio else "", text=a.transcript or "",
+                question=q.text, model_answer=q.model_answer,
                 key_points=[(k.id, k.weight, k.text) for k in q.key_points], rules=s["ai_rules"])
         except AIError as exc:
             log.warning("AI grading failed for attempt %s: %s", attempt_id, exc)
@@ -368,7 +396,8 @@ async def run_ai_grading(attempt_id: int) -> None:
             a.comment = None
             await session.commit()
             return
-        a.transcript = res["transcript"]
+        if audio is not None:
+            a.transcript = res["transcript"]
         a.covered_points = res["covered"]
         a.missed_points = [k.id for k in q.key_points if k.id not in res["covered"]]
         a.wrong_statements = res["wrong"]
@@ -385,7 +414,9 @@ async def run_ai_grading(attempt_id: int) -> None:
 async def create_attempt(
     background: BackgroundTasks,
     question_id: int = Form(...),
-    audio: UploadFile = File(...),
+    text: str = Form("", max_length=5000),
+    option_ids: list[int] = Form([]),
+    audio: UploadFile | None = File(None),  # only sent by Mini App versions from before typed answers
     user: User = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ):
@@ -401,12 +432,30 @@ async def create_attempt(
         Attempt.user_id == user.id, Attempt.created_at > since))).scalar_one()
     if today >= int(s["daily_cap"]):
         raise HTTPException(429, "daily limit reached")
-    f = await store_upload(session, audio, "answer_audio", user.id, AUDIO_TYPES, MAX_AUDIO)
-    if f.size < 2000:
-        raise HTTPException(400, "recording too short")
-    use_ai = s["grading_mode"] == "ai" and bool(s["gemini_api_key"])
-    a = Attempt(user_id=user.id, question_id=q.id, mode="ai" if use_ai else "self",
-                audio_file=file_ref(f), state=AttemptState.grading if use_ai else AttemptState.recorded)
+
+    a = Attempt(user_id=user.id, question_id=q.id)
+    opts = await options_of(session, q.id)
+    kind = answer_type(q, opts)
+    use_ai = False
+    if audio is None and kind in AUTO_TYPES:
+        result = check(kind, opts, option_ids, text) if usable(kind, opts) else None
+        if result is None:
+            raise HTTPException(400, "answer required")
+        a.score, a.transcript = (5.0 if result[0] else 0.0), result[1]
+        a.mode, a.state = "auto", AttemptState.graded
+    else:
+        if audio is not None:
+            f = await store_upload(session, audio, "answer_audio", user.id, AUDIO_TYPES, MAX_AUDIO)
+            if f.size < 2000:
+                raise HTTPException(400, "recording too short")
+            a.audio_file = file_ref(f)
+        else:
+            a.transcript = text.strip()
+            if not a.transcript:
+                raise HTTPException(400, "answer required")
+        use_ai = s["grading_mode"] == "ai" and bool(s["gemini_api_key"])
+        a.mode = "ai" if use_ai else "self"
+        a.state = AttemptState.grading if use_ai else AttemptState.recorded
     session.add(a)
     await session.commit()
     await session.refresh(a)
@@ -437,7 +486,7 @@ class SelfGrade(BaseModel):
 async def self_grade(attempt_id: int, body: SelfGrade, user: User = Depends(current_user),
                      session: AsyncSession = Depends(get_session)):
     a = await own_attempt(session, attempt_id, user)
-    if a.state not in (AttemptState.recorded, AttemptState.failed_retry, AttemptState.graded) or a.mode == "ai" \
+    if a.mode == "auto" or a.state not in (AttemptState.recorded, AttemptState.failed_retry, AttemptState.graded) or a.mode == "ai" \
             and a.state == AttemptState.graded:
         raise HTTPException(409, "attempt cannot be self-graded now")
     kps = (await session.execute(select(KeyPoint).where(KeyPoint.question_id == a.question_id))).scalars().all()

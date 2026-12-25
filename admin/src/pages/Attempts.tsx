@@ -17,7 +17,7 @@ export default function Attempts() {
   };
   return (
     <Page title={t("Answers")}>
-      <p className="muted">{t("Every recorded answer. Listen and set a teacher score if the user's score is off; the teacher score is what the user sees.")}</p>
+      <p className="muted">{t("Every answer. Open it and set a teacher score if the user's score is off; the teacher score is what the user sees.")}</p>
       <Err msg={error || msg} />
       {!data ? <Loading /> : data.length === 0 ? <div className="empty">{t("No answers yet.")}</div> : (
         <table>
@@ -36,12 +36,12 @@ export default function Attempts() {
                       {[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </td>
-                  <td><button className="btn small secondary" onClick={() => setOpen(open === a.id ? null : a.id)}>{open === a.id ? t("Hide") : t("Listen")}</button></td>
+                  <td><button className="btn small secondary" onClick={() => setOpen(open === a.id ? null : a.id)}>{open === a.id ? t("Hide") : t("View")}</button></td>
                 </tr>
                 {open === a.id && (
                   <tr className="expand"><td colSpan={7}>
-                    {a.audio ? <AuthAudio id={a.audio} /> : <span className="muted">{t("No audio")}</span>}
-                    {a.transcript && <p><b>{t("Transcript:")}</b> {a.transcript}</p>}
+                    {a.audio && <AuthAudio id={a.audio} />}
+                    {a.transcript && <p><b>{t("Answer:")}</b> {a.transcript}</p>}
                     {a.comment && <p><b>{t("AI comment:")}</b> {a.comment}</p>}
                   </td></tr>
                 )}
