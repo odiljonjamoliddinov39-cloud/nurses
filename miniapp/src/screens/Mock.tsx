@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, type Attempt, type Me, type MockSet, type QuestionFull } from "../api";
+import { api, ApiError, type Attempt, type MockSet, type QuestionFull } from "../api";
 import { useT } from "../i18n";
-import Recorder, { type Recording } from "../Recorder";
-import { uploadAnswer } from "../upload";
+import AnswerForm, { EMPTY, filled } from "../AnswerForm";
+import { sendAnswer } from "../send";
 import { AuthAudio, ErrorBox, haptic, Icon, PageHead, ScoreChip, ScoreRing, Spinner } from "../ui";
 import AttemptView from "./AttemptView";
 
@@ -11,8 +11,8 @@ type Phase = "setup" | "loading" | "answer" | "check" | "result";
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
 /** Mock exam: random questions, one total timer, no hints; self-check afterwards; one combined score. */
-export default function Mock({ me, courseId, onPaywall, onExit }: {
-  me: Me; courseId: number; onPaywall: () => void; onExit: () => void;
+export default function Mock({ courseId, onPaywall, onExit }: {
+  courseId: number; onPaywall: () => void; onExit: () => void;
 }) {
   const t = useT();
   const [phase, setPhase] = useState<Phase>("setup");
@@ -20,7 +20,7 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
   const [set, setSet] = useState<MockSet | null>(null);
   const [i, setI] = useState(0);
   const [q, setQ] = useState<QuestionFull | null>(null);
-  const [rec, setRec] = useState<Recording | null>(null);
+  const [answer, setAnswer] = useState(EMPTY);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [attempts, setAttempts] = useState<Attempt[]>([]);
@@ -47,7 +47,7 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
   // Load the current question.
   useEffect(() => {
     if (phase !== "answer" || !set) return;
-    setQ(null); setRec(null);
+    setQ(null); setAnswer(EMPTY);
     api<QuestionFull>(`/questions/${set.questions[i].id}`).then(setQ).catch((e) => setError(e.message));
   }, [phase, i, set]);
 
@@ -67,7 +67,7 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
 
   const submit = async (expired = false) => {
     if (!set || finishing.current) return;
-    const cur = q && rec ? { q, rec } : null;
+    const cur = q && filled(q.answer_type, answer) ? { q, answer } : null;
     if (!expired && !cur) return;
     if (expired) { finishing.current = true; setTimeUp(true); }
     setSending(true);
@@ -75,7 +75,7 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
     let list = attempts;
     try {
       if (cur) {
-        const a = await uploadAnswer(cur.q.id, cur.rec);
+        const a = await sendAnswer(cur.q.id, cur.answer);
         list = [...attempts, a];
         setAttempts(list);
         haptic("success");
@@ -87,7 +87,6 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
       if (expired) return toCheck(list);  // time is up: grade whatever was already sent
       haptic("error");
       if (e instanceof ApiError && e.status === 429) setError(t("daily_limit"));
-      else if (e instanceof ApiError && e.detail === "recording too short") setError(t("too_short"));
       else setError(`${t("error")}: ${(e as Error).message}`);
     } finally {
       setSending(false);
@@ -140,14 +139,12 @@ export default function Mock({ me, courseId, onPaywall, onExit }: {
               <p className="question-text">{q.text}</p>
               {q.question_audio && <AuthAudio id={q.question_audio} label={t("listen_question")} />}
             </div>
-            <div className="card">
-              <Recorder key={q.id} maxSeconds={Math.min(me.max_answer_seconds || 180, Math.max(left, 5))} onReady={setRec} disabled={sending} />
-            </div>
+            <AnswerForm kind={q.answer_type} options={q.options} value={answer} onChange={setAnswer} disabled={sending} />
           </>
         )}
         {error && <p className="error-text center-text">{error}</p>}
         <div className="sticky-bottom">
-          <button className="btn block" disabled={!rec || sending} onClick={() => submit(false)}>
+          <button className="btn block" disabled={!q || !filled(q.answer_type, answer) || sending} onClick={() => submit(false)}>
             {sending ? t("sending") : last ? t("mock_finish") : <>{t("mock_next")} <Icon name="arrow" size={18} /></>}
           </button>
         </div>

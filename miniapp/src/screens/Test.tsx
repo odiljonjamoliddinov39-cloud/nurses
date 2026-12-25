@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, ApiError, type McqResult, type TestQuestion } from "../api";
 import { useT } from "../i18n";
+import AnswerForm, { type Answer, EMPTY, filled } from "../AnswerForm";
 import { haptic, Icon, PageHead, Spinner } from "../ui";
 
 type Phase = "setup" | "loading" | "run" | "result";
@@ -12,7 +13,7 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
   const [count, setCount] = useState(10);
   const [qs, setQs] = useState<TestQuestion[]>([]);
   const [i, setI] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [answer, setAnswer] = useState(EMPTY);
   const [res, setRes] = useState<McqResult | null>(null);
   const [wrong, setWrong] = useState<TestQuestion[]>([]);
   const [right, setRight] = useState(0);
@@ -25,7 +26,7 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
     try {
       const r = await api<{ questions: TestQuestion[] }>(`/courses/${courseId}/test?count=${count}`);
       if (!r.questions.length) { setEmpty(true); setPhase("setup"); return; }
-      setQs(r.questions); setI(0); setPicked(null); setRes(null); setWrong([]); setRight(0); setPhase("run");
+      setQs(r.questions); setI(0); setAnswer(EMPTY); setRes(null); setWrong([]); setRight(0); setPhase("run");
       window.scrollTo(0, 0);
     } catch (e) {
       setError(`${t("error")}: ${(e as Error).message}`);
@@ -33,17 +34,16 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
     }
   };
 
-  const choose = async (optionId: number) => {
+  const check = async (a: Answer) => {
     if (res || busy) return;
     const q = qs[i];
-    setBusy(true); setPicked(optionId); setError("");
+    setBusy(true); setError("");
     try {
-      const r = await api<McqResult>(`/questions/${q.id}/mcq-answer`, { method: "POST", body: JSON.stringify({ option_id: optionId }) });
+      const r = await api<McqResult>(`/questions/${q.id}/mcq-answer`, { method: "POST", body: JSON.stringify({ option_ids: a.ids, text: a.text }) });
       haptic(r.correct ? "success" : "error");
       setRes(r);
       if (r.correct) setRight((n) => n + 1); else setWrong((w) => [...w, q]);
     } catch (e) {
-      setPicked(null);
       if (e instanceof ApiError && e.status === 402) return onPaywall();
       setError(`${t("error")}: ${(e as Error).message}`);
     } finally {
@@ -51,9 +51,12 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
     }
   };
 
+  /** A single choice is checked on tap; other types wait for the button. */
+  const change = (a: Answer) => { setAnswer(a); if (qs[i].answer_type === "choice") void check(a); };
+
   const next = () => {
     if (i + 1 >= qs.length) { setPhase("result"); window.scrollTo(0, 0); return; }
-    setI(i + 1); setPicked(null); setRes(null); window.scrollTo(0, 0);
+    setI(i + 1); setAnswer(EMPTY); setRes(null); window.scrollTo(0, 0);
   };
 
   if (phase === "setup" || phase === "loading") {
@@ -111,17 +114,16 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
       <div className="card mock-bar"><span>{t("question")} {i + 1} / {qs.length}</span><span className="tally"><Icon name="tick" size={18} /> {right}</span></div>
       <div className="progress"><div style={{ width: `${(i / qs.length) * 100}%` }} /></div>
       <div className="card question-card"><p className="question-text">{q.text}</p></div>
-      <div className="options">
-        {q.options.map((o) => {
-          const state = !res ? (picked === o.id ? "picked" : "")
-            : o.id === res.correct_option_id ? "right" : o.id === picked ? "wrong" : "dim";
-          return <button key={o.id} className={`option ${state}`} disabled={!!res || busy} onClick={() => choose(o.id)}>{o.text}</button>;
-        })}
-      </div>
+      <AnswerForm kind={q.answer_type} options={q.options} value={answer} onChange={change} disabled={!!res || busy}
+        correct={res && q.answer_type !== "short" ? res.correct_option_ids : undefined} />
+      {!res && q.answer_type !== "choice" && (
+        <button className="btn block" disabled={busy || !filled(q.answer_type, answer)} onClick={() => check(answer)}>{t("check_answer")}</button>
+      )}
       {error && <p className="error-text center-text">{error}</p>}
       {res && (
         <div className={`card ${res.correct ? "ok-card" : "warn"}`}>
           <b className="verdict"><Icon name={res.correct ? "tick" : "cross"} size={18} /> {res.correct ? t("test_correct") : t("test_wrong")}</b>
+          {!res.correct && q.answer_type === "short" && <p>{t("correct_answer")}: <b>{res.correct_answer}</b></p>}
           {res.explanation && <p className="pre">{res.explanation}</p>}
         </div>
       )}

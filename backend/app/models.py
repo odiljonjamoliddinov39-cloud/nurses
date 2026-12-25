@@ -94,6 +94,8 @@ class Question(Base):
     question_audio: Mapped[str | None] = mapped_column(String(500))
     answer_audio: Mapped[str | None] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # choice / checkbox / short / paragraph; NULL on older rows (see answers.answer_type)
+    answer_type: Mapped[str | None] = mapped_column(String(16))
     key_points: Mapped[list["KeyPoint"]] = relationship(back_populates="question")
     mcq_options: Mapped[list["McqOption"]] = relationship(back_populates="question")
 

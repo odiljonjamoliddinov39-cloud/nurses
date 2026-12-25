@@ -54,11 +54,13 @@ export default function AttemptView({ id, initial, onAgain, onNext, onList, comp
 
   const modelBlock = (
     <>
-      <Section title={t("model_answer")}>
-        <div className="card"><p className="pre">{a.model_answer || "—"}</p>
-          {a.model_audio && <AuthAudio id={a.model_audio} />}
-        </div>
-      </Section>
+      {(a.model_answer || a.model_audio || !a.correct_answer) && (
+        <Section title={t("model_answer")}>
+          <div className="card"><p className="pre">{a.model_answer || "—"}</p>
+            {a.model_audio && <AuthAudio id={a.model_audio} />}
+          </div>
+        </Section>
+      )}
       {a.explanation && <Section title={t("explanation")}><div className="card"><p className="pre">{a.explanation}</p></div></Section>}
     </>
   );
@@ -70,9 +72,13 @@ export default function AttemptView({ id, initial, onAgain, onNext, onList, comp
       {a.audio && <AuthAudio id={a.audio} label={t("your_answer")} />}
     </div>
   );
+  // Typed or picked answer (older spoken answers have the recording above instead).
+  const yourAnswer = !a.audio && a.transcript && (
+    <Section title={t("your_answer")}><div className="card"><p className="pre">{a.transcript}</p></div></Section>
+  );
 
   if (a.state === "grading") {
-    return <div>{questionHead}<Spinner label={t("ai_checking")} /></div>;
+    return <div>{questionHead}{yourAnswer}<Spinner label={t("ai_checking")} /></div>;
   }
 
   if (a.state !== "graded") {
@@ -80,6 +86,7 @@ export default function AttemptView({ id, initial, onAgain, onNext, onList, comp
       <div>
         {questionHead}
         {a.state === "failed_retry" && <div className="card warn">{t("ai_failed")}</div>}
+        {yourAnswer}
         <div className="card">
           <h3>{t("self_check_title")}</h3>
           <p className="muted small">{t("self_check_hint")}</p>
@@ -126,7 +133,11 @@ export default function AttemptView({ id, initial, onAgain, onNext, onList, comp
         {a.manual_score != null && <p className="muted small">{t("teacher_score")}: {a.manual_score}/5</p>}
       </div>
       {questionHead}
-      {a.key_points.length > 0 && (
+      {yourAnswer}
+      {a.correct_answer && (
+        <Section title={t("correct_answer")}><div className="card ok-card"><p className="pre">{a.correct_answer}</p></div></Section>
+      )}
+      {a.key_points.length > 0 && !a.correct_answer && (
         <Section title={t("key_points")}>
           <ul className="points">
             {a.key_points.map((k) => (
@@ -142,7 +153,7 @@ export default function AttemptView({ id, initial, onAgain, onNext, onList, comp
       )}
       {a.comment && <Section title={t("comment")}><div className="card"><p className="pre">{a.comment}</p></div></Section>}
       {a.what_to_add && <Section title={t("what_to_add")}><div className="card"><p className="pre">{a.what_to_add}</p></div></Section>}
-      {a.transcript && <Section title={t("transcript")}><div className="card"><p className="pre muted">{a.transcript}</p></div></Section>}
+      {a.audio && a.transcript && <Section title={t("transcript")}><div className="card"><p className="pre muted">{a.transcript}</p></div></Section>}
       {modelBlock}
       <div className="actions">
         {!compact && <button className="btn secondary" onClick={() => onAgain(a.question.id)}><Icon name="redo" size={18} /> {t("try_again")}</button>}

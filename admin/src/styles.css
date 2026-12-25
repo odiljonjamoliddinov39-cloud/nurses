@@ -254,3 +254,5 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .icon:hover { background: var(--tint); color: var(--accent); }
 .tag { padding: 5px 6px 5px 12px; }
 .progress-bar { background: var(--line); }
+.q-head label { min-width: 0; }
+.q-head textarea, .q-head select { width: 100%; }

@@ -72,7 +72,10 @@ export interface CourseQuestions {
   course: { id: number; name: I18n }; full_access: boolean;
   topics: { id: number; name: string }[]; questions: QuestionItem[];
 }
+export type AnswerType = "choice" | "checkbox" | "short" | "paragraph";
+export interface Option { id: number; text: string }
 export interface QuestionFull {
+  answer_type: AnswerType; options: Option[];
   id: number; number: number; course_id: number; text: string; topic: string | null;
   locked: boolean; question_audio: number | null; favourite: boolean;
 }
@@ -83,6 +86,7 @@ export interface Attempt {
   model_answer: string; explanation: string | null; model_audio: number | null;
   key_points: KeyPoint[]; audio: number | null; transcript: string | null;
   score: number | null; auto_score: number | null; manual_score: number | null;
+  answer_type: AnswerType; correct_answer: string | null;
   covered: number[]; wrong: string[]; comment: string | null; what_to_add: string | null; graded_by: string;
 }
 export interface Plan { id: number; name: string; days: number; price_uzs: number; courses: I18n[] }
@@ -96,8 +100,8 @@ export interface Stats {
   trend: { date: string; avg: number | null; count: number }[];
   weakest_topics: { topic: string; avg: number; answered: number }[];
 }
-export interface TestQuestion { id: number; number: number; text: string; options: { id: number; text: string }[] }
-export interface McqResult { correct: boolean; correct_option_id: number; explanation: string | null }
+export interface TestQuestion { id: number; number: number; text: string; answer_type: AnswerType; options: Option[] }
+export interface McqResult { correct: boolean; correct_option_ids: number[]; correct_answer: string; explanation: string | null }
 export interface MockSet {
   questions: { id: number; number: number }[]; total_seconds: number; per_answer_seconds: number;
 }

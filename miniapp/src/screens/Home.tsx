@@ -3,8 +3,6 @@ import { api, type Course, type CourseQuestions, type Me } from "../api";
 import { fmtDate, pick, useLang, useT } from "../i18n";
 import { ErrorBox, haptic, Icon, ScoreChip, scoreClass, Section, Spinner } from "../ui";
 
-type Filter = "all" | "new" | "weak" | "fav" | "range";
-
 export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn, onTest }: {
   me: Me; onOpen: (questionId: number) => void; onPaywall: () => void; onCourse: (id: number) => void;
   onMock: (courseId: number) => void; onLearn: (courseId: number) => void; onTest: (courseId: number) => void;
@@ -14,10 +12,6 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [data, setData] = useState<CourseQuestions | null>(null);
   const [error, setError] = useState("");
-  const [topic, setTopic] = useState<number | "all">("all");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
   const [allDone, setAllDone] = useState(false);
 
   const courseId = courses?.find((c) => c.id === me.course_id)?.id ?? courses?.[0]?.id;
@@ -75,22 +69,8 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
       {data && (() => {
         const answered = data.questions.filter((q) => q.best_score != null);
         const avg = answered.length ? answered.reduce((s, q) => s + (q.best_score ?? 0), 0) / answered.length : null;
-        const lo = parseInt(from, 10), hi = parseInt(to, 10);
-        const passes = (q: (typeof data.questions)[number]) =>
-          filter === "all" ? true
-          : filter === "new" ? q.best_score == null
-          : filter === "weak" ? q.best_score != null && q.best_score < 3
-          : filter === "fav" ? q.favourite
-          : (Number.isNaN(lo) || q.number >= lo) && (Number.isNaN(hi) || q.number <= hi);
-        const visible = data.questions.filter((q) =>
-          (topic === "all" || q.topic_id === topic || (topic === -1 && q.topic_id == null)) && passes(q));
         const hasOpen = data.questions.some((q) => !q.locked);
         const resume = data.questions.find((q) => !q.locked && q.best_score == null);
-        const filters: [Filter, string][] = [
-          ["all", t("filter_all")], ["new", t("filter_new")], ["weak", t("filter_weak")],
-          ["fav", t("filter_fav")], ["range", t("filter_range")],
-        ];
-        const hasNoTopic = data.questions.some((q) => q.topic_id == null);
         return (
           <>
             <div className="card course-card">
@@ -132,41 +112,9 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
             )}
             {allDone && <p className="muted small center-text">{t("all_done")}</p>}
 
-            {data.questions.length > 0 && (
-              <div className="chips-row scroll">
-                {filters.map(([k, label]) => (
-                  <button key={k} className={`chip-btn ${filter === k ? "active" : ""}`} onClick={() => setFilter(k)}>{label}</button>
-                ))}
-              </div>
-            )}
-            {filter === "range" && (
-              <div className="range-row">
-                <input inputMode="numeric" placeholder={t("range_from")} value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ""))} />
-                <span>–</span>
-                <input inputMode="numeric" placeholder={t("range_to")} value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ""))} />
-              </div>
-            )}
-
-            {data.topics.length > 0 && (
-              <div className="chips-row scroll">
-                <button className={`chip-btn ${topic === "all" ? "active" : ""}`} onClick={() => setTopic("all")}>
-                  {t("tab_questions")} · {data.questions.length}
-                </button>
-                {data.topics.map((tp) => (
-                  <button key={tp.id} className={`chip-btn ${topic === tp.id ? "active" : ""}`} onClick={() => setTopic(tp.id)}>
-                    {tp.name}
-                  </button>
-                ))}
-                {hasNoTopic && (
-                  <button className={`chip-btn ${topic === -1 ? "active" : ""}`} onClick={() => setTopic(-1)}>{t("other")}</button>
-                )}
-              </div>
-            )}
-
             {data.questions.length === 0 && <div className="card muted">{t("no_questions")}</div>}
-            {data.questions.length > 0 && visible.length === 0 && <div className="card muted center-text">{t("nothing_here")}</div>}
             <ul className="qlist">
-              {visible.map((q) => (
+              {data.questions.map((q) => (
                 <li key={q.id} className="qrow">
                   <button className={`qitem ${q.locked ? "locked" : ""}`} onClick={() => (q.locked ? onPaywall() : onOpen(q.id))}>
                     <span className="qnum">{q.number}</span>

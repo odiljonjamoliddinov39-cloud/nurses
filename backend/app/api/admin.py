@@ -2,6 +2,8 @@
 import io
 from datetime import timedelta
 
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, or_, select, update
@@ -12,6 +14,7 @@ from .. import admin_login as login_codes
 from .. import telegram
 from ..config import Settings, get_settings
 from ..db import get_session
+from ..answers import MAX_OPTIONS, answer_type, normalize
 from ..models import (Attempt, AttemptState, AuditLog, Course, KeyPoint, McqOption, PaymentRequest, PaymentStatus, Plan,
                       Question, StoredFile, Subscription, SubscriptionSource, SubscriptionStatus, Topic, User,
                       UserStatus)
@@ -436,24 +439,40 @@ class QuestionBody(BaseModel):
     explanation: str | None = None
     is_active: bool = True
     key_points: list[KeyPointBody] = []
-    mcq_options: list[McqOptionBody] = []  # Test mode; empty = the question is not used in tests
+    mcq_options: list[McqOptionBody] = []  # choices, or the accepted answers of a short question
+    answer_type: Literal["choice", "checkbox", "short", "paragraph"] | None = None
 
 
-def check_mcq(options: list[McqOptionBody]) -> None:
-    if not options:
-        return
-    if not 2 <= len(options) <= 6:
-        raise HTTPException(400, "a test question needs 2 to 6 options")
-    if sum(o.is_correct for o in options) != 1:
-        raise HTTPException(400, "mark exactly one option as correct")
-    if len({o.text.strip().lower() for o in options}) != len(options):
+def check_answers(body: QuestionBody) -> tuple[str, list[McqOption]]:
+    """Validate the options against the answer type; returns what to store."""
+    options = body.mcq_options
+    kind = body.answer_type or ("choice" if options else "paragraph")
+    if kind == "paragraph":
+        return kind, []
+    texts = [o.text.strip() for o in options]
+    if not all(texts):
+        raise HTTPException(400, "options must not be empty")
+    if len({normalize(t) for t in texts}) != len(texts):
         raise HTTPException(400, "options must be different")
+    if kind == "short":
+        if not 1 <= len(texts) <= MAX_OPTIONS:
+            raise HTTPException(400, "add at least one accepted answer")
+        return kind, [McqOption(text=t, is_correct=True) for t in texts]
+    if not 2 <= len(options) <= MAX_OPTIONS:
+        raise HTTPException(400, f"a choice question needs 2 to {MAX_OPTIONS} options")
+    right = sum(o.is_correct for o in options)
+    if kind == "choice" and right != 1:
+        raise HTTPException(400, "mark exactly one option as correct")
+    if kind == "checkbox" and right < 1:
+        raise HTTPException(400, "mark at least one option as correct")
+    return kind, [McqOption(text=t, is_correct=o.is_correct) for t, o in zip(texts, options)]
 
 
 def question_out(q: Question) -> dict:
     return {"id": q.id, "course_id": q.course_id, "topic_id": q.topic_id, "number": q.number, "text": q.text,
             "model_answer": q.model_answer, "explanation": q.explanation, "is_active": q.is_active,
             "question_audio": file_id(q.question_audio), "answer_audio": file_id(q.answer_audio),
+            "answer_type": answer_type(q, q.mcq_options),
             "key_points": [{"id": k.id, "text": k.text, "weight": k.weight}
                            for k in sorted(q.key_points, key=lambda k: k.id)],
             "mcq_options": [{"id": o.id, "text": o.text, "is_correct": o.is_correct}
@@ -491,12 +510,12 @@ async def _check_refs(session: AsyncSession, body: QuestionBody) -> None:
 async def create_question(body: QuestionBody, admin: User = Depends(admin_user),
                           session: AsyncSession = Depends(get_session)):
     await _check_refs(session, body)
-    check_mcq(body.mcq_options)
+    kind, options = check_answers(body)
     q = Question(course_id=body.course_id, topic_id=body.topic_id, number=body.number, text=body.text.strip(),
                  model_answer=body.model_answer.strip(), explanation=(body.explanation or "").strip() or None,
-                 is_active=body.is_active)
+                 is_active=body.is_active, answer_type=kind)
     q.key_points = [KeyPoint(text=k.text.strip(), weight=k.weight) for k in body.key_points]
-    q.mcq_options = [McqOption(text=o.text.strip(), is_correct=o.is_correct) for o in body.mcq_options]
+    q.mcq_options = options
     session.add(q)
     await session.flush()
     audit(session, admin.telegram_id, "question.create", f"question:{q.id}")
@@ -509,8 +528,9 @@ async def update_question(question_id: int, body: QuestionBody, admin: User = De
                           session: AsyncSession = Depends(get_session)):
     q = await _load_question(session, question_id)
     await _check_refs(session, body)
-    check_mcq(body.mcq_options)
+    kind, options = check_answers(body)
     old = question_out(q)
+    q.answer_type = kind
     q.course_id, q.topic_id, q.number = body.course_id, body.topic_id, body.number
     q.text, q.model_answer = body.text.strip(), body.model_answer.strip()
     q.explanation, q.is_active = (body.explanation or "").strip() or None, body.is_active
@@ -529,7 +549,7 @@ async def update_question(question_id: int, body: QuestionBody, admin: User = De
     for o in list(q.mcq_options):  # options are not referenced elsewhere: replace them wholesale
         await session.delete(o)
     await session.flush()
-    q.mcq_options = [McqOption(text=o.text.strip(), is_correct=o.is_correct) for o in body.mcq_options]
+    q.mcq_options = options
     audit(session, admin.telegram_id, "question.update", f"question:{q.id}", old=old)
     await session.commit()
     return {"ok": True}

@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, type Attempt, type Me, type QuestionFull } from "../api";
+import { api, ApiError, type Attempt, type QuestionFull } from "../api";
 import { useT } from "../i18n";
-import Recorder, { type Recording } from "../Recorder";
-import { uploadAnswer } from "../upload";
+import AnswerForm, { EMPTY, filled } from "../AnswerForm";
+import { sendAnswer } from "../send";
 import { AuthAudio, ErrorBox, haptic, Icon, Spinner } from "../ui";
 
-export default function QuestionScreen({ me, id, onAttempt, onPaywall }: {
-  me: Me; id: number; onAttempt: (a: Attempt) => void; onPaywall: () => void;
+export default function QuestionScreen({ id, onAttempt, onPaywall }: {
+  id: number; onAttempt: (a: Attempt) => void; onPaywall: () => void;
 }) {
   const t = useT();
   const [q, setQ] = useState<QuestionFull | null>(null);
   const [error, setError] = useState("");
-  const [rec, setRec] = useState<Recording | null>(null);
+  const [answer, setAnswer] = useState(EMPTY);
   const [sending, setSending] = useState(false);
   const [fav, setFav] = useState(false);
 
@@ -20,6 +20,7 @@ export default function QuestionScreen({ me, id, onAttempt, onPaywall }: {
     api<QuestionFull>(`/questions/${id}`).then(setQ).catch((e) => setError(e.message));
   };
   useEffect(load, [id]);
+  useEffect(() => setAnswer(EMPTY), [id]);
   useEffect(() => { if (q) setFav(q.favourite); }, [q?.id]); // eslint-disable-line
 
   const toggleFav = () => {
@@ -31,18 +32,17 @@ export default function QuestionScreen({ me, id, onAttempt, onPaywall }: {
   };
 
   const submit = async () => {
-    if (!rec || !q) return;
+    if (!q || !filled(q.answer_type, answer)) return;
     setSending(true);
     setError("");
     try {
-      const a = await uploadAnswer(q.id, rec);
+      const a = await sendAnswer(q.id, answer);
       haptic("success");
       onAttempt(a);
     } catch (e) {
       haptic("error");
       if (e instanceof ApiError && e.status === 402) return onPaywall();
       if (e instanceof ApiError && e.status === 429) setError(t("daily_limit"));
-      else if (e instanceof ApiError && e.detail === "recording too short") setError(t("too_short"));
       else setError(`${t("error")}: ${(e as Error).message}`);
     } finally {
       setSending(false);
@@ -69,12 +69,10 @@ export default function QuestionScreen({ me, id, onAttempt, onPaywall }: {
         <p className="question-text">{q.text}</p>
         {q.question_audio && <AuthAudio id={q.question_audio} label={t("listen_question")} />}
       </div>
-      <div className="card">
-        <Recorder maxSeconds={me.max_answer_seconds || 180} onReady={setRec} disabled={sending} />
-      </div>
+      <AnswerForm kind={q.answer_type} options={q.options} value={answer} onChange={setAnswer} disabled={sending} />
       {error && <p className="error-text center-text">{error}</p>}
       <div className="sticky-bottom">
-        <button className="btn block" disabled={!rec || sending} onClick={submit}>
+        <button className="btn block" disabled={!filled(q.answer_type, answer) || sending} onClick={submit}>
           {sending ? t("sending") : t("submit_answer")}
         </button>
       </div>

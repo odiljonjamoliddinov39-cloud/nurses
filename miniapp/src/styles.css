@@ -96,17 +96,11 @@ a { color: var(--link); }
 .audio-label { font-size: 13px; color: var(--hint); margin-bottom: 4px; }
 audio { width: 100%; height: 40px; }
 
-.recorder { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0; }
-.mic { width: 88px; height: 88px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-text);
-  display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 35%, transparent); }
-.mic:disabled { opacity: .5; }
-.mic.recording { background: var(--danger); animation: pulse 1.4s infinite; }
 .stop-square { width: 26px; height: 26px; background: #fff; border-radius: 6px; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 45%, transparent); }
   70% { box-shadow: 0 0 0 18px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .timer { font-variant-numeric: tabular-nums; font-weight: 600; }
 .timer .dot { display: inline-block; width: 8px; height: 8px; background: var(--danger); border-radius: 50%; margin-right: 4px; }
-.recorder .progress { width: 100%; }
 
 .checklist label { display: flex; gap: 10px; align-items: flex-start; background: var(--card); border-radius: 12px;
   padding: 12px; margin: 6px 0; cursor: pointer; border: 2px solid transparent; }
@@ -154,9 +148,6 @@ audio { width: 100%; height: 40px; }
 .star { border: 0; background: none; font-size: 24px; line-height: 1; padding: 8px; cursor: pointer; color: var(--hint); }
 .star.on { color: var(--mid); }
 .row-between { display: flex; justify-content: space-between; align-items: center; }
-.range-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
-.range-row input { width: 90px; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--hint) 35%, transparent);
-  background: var(--card); color: var(--text); font: inherit; }
 
 /* statistics */
 .trend { display: flex; align-items: flex-end; gap: 3px; height: 72px; }
@@ -264,10 +255,6 @@ h1 { font-size: 28px; letter-spacing: -.01em; }
 .star.on { color: var(--mid); }
 
 .question-card .question-text { font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
-.recorder { padding: 30px 0 18px; gap: 18px; }
-.mic { width: 104px; height: 104px; background: var(--accent); color: var(--accent-text);
-  box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 0 30px color-mix(in srgb, var(--accent) 7%, transparent); margin: 18px 0; }
-.mic.recording { background: var(--danger); box-shadow: 0 0 0 14px color-mix(in srgb, var(--danger) 16%, transparent); }
 .progress { background: var(--empty); }
 
 .tabs { left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); border: 0; border-radius: 24px; padding: 8px;
@@ -308,7 +295,7 @@ h1 { font-size: 28px; letter-spacing: -.01em; }
 .copy-row { background: var(--bg2); border-radius: 14px; }
 .dropzone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 16px; background: color-mix(in srgb, var(--accent) 5%, transparent); color: var(--accent); font-weight: 600; cursor: pointer; }
-.promo-row input, .range-row input { border-color: var(--line); border-radius: 12px; }
+.promo-row input { border-color: var(--line); border-radius: 12px; }
 .checklist label { border-radius: 16px; padding: 14px; }
 .points li { border-radius: 16px; padding: 14px; align-items: flex-start; }
 .mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
@@ -328,3 +315,12 @@ h1 { font-size: 28px; letter-spacing: -.01em; }
 .player-opts { margin-bottom: 14px; }
 .lock { color: var(--hint); display: grid; place-items: center; }
 .qitem.current { outline: 2px solid var(--accent); }
+
+/* typed and picked answers */
+.answer-input { width: 100%; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 6px 0; resize: vertical; }
+.answer-input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+.options > p { margin: 4px 4px 0; }
+.option { display: flex; align-items: center; gap: 12px; }
+.tick-box { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--hint); }
+.tick-box.square { border-radius: 6px; }
+.tick-box.on { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px var(--card); }

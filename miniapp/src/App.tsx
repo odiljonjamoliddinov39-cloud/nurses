@@ -121,7 +121,7 @@ export default function App() {
         {view.name === "profile" && <Profile me={me} onLang={setLang} onPaywall={() => push({ name: "paywall" })} />}
         {view.name === "paywall" && <Paywall me={me} onDone={() => { setStack([{ name: "home" }]); loadMe(); }} />}
         {view.name === "mock" && (
-          <Mock key={view.courseId} me={me} courseId={view.courseId}
+          <Mock key={view.courseId} courseId={view.courseId}
             onPaywall={() => replace({ name: "paywall" })}
             onExit={() => { setStack([{ name: "home" }]); loadMe(); }} />
         )}
@@ -131,7 +131,7 @@ export default function App() {
             onExit={() => { setStack([{ name: "home" }]); loadMe(); }} />
         )}
         {view.name === "question" && (
-          <QuestionScreen key={view.id} me={me} id={view.id}
+          <QuestionScreen key={view.id} id={view.id}
             onAttempt={(a) => replace({ name: "attempt", id: a.id, initial: a })}
             onPaywall={() => replace({ name: "paywall" })} />
         )}
