@@ -418,6 +418,36 @@ async def test_answer_types(client):
                         "correct_answer": "Qo'l yuvish", "explanation": None}
 
 
+async def test_quiz_is_graded_at_the_end(client):
+    A = {"Authorization": "Bearer " + (await client.post("/admin/login", json=widget(ADMIN))).json()["token"]}
+    cid, _, qids = await seed_course(client, A, n=4)
+    await client.put("/admin/settings", headers=A, json={"free_questions": 3, "daily_cap": 1})
+    U = init_data(91)
+    good = [{"text": "Right", "is_correct": True}, {"text": "Wrong"}]
+    for i in (0, 1, 3):  # question 3 stays a paragraph; question 4 is locked
+        assert (await client.put(f"/admin/questions/{qids[i]}", headers=A, json={
+            "course_id": cid, "number": i + 1, "text": f"Q{i + 1}?", "answer_type": "choice", "mcq_options": good})).status_code == 200
+
+    listed = (await client.get(f"/courses/{cid}/questions", headers=U)).json()["questions"]
+    assert [q["quiz"] for q in listed] == [True, True, False, True]
+    quiz = (await client.get(f"/courses/{cid}/test?count=0", headers=U)).json()["questions"]
+    assert [q["id"] for q in quiz] == qids[:2]
+    pick = lambda q, text: {"question_id": q["id"], "option_ids": [o["id"] for o in q["options"] if o["text"] == text]}
+
+    r = await client.post(f"/courses/{cid}/quiz", headers=U, json={"answers": [
+        pick(quiz[0], "Right"), pick(quiz[1], "Wrong"), {"question_id": qids[3], "option_ids": [1]}]})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert (res["correct"], res["total"]) == (1, 2)  # the locked question is not graded
+    assert [(i["correct"], i["your_answer"], i["correct_answer"]) for i in res["items"]] == [
+        (True, "Right", "Right"), (False, "Wrong", "Right")]
+    assert (await client.get(f"/stats?course_id={cid}", headers=U)).json()["answered"] == 2
+    # the daily limit does not stop quizzes
+    again = await client.post(f"/courses/{cid}/quiz", headers=U, json={"answers": [pick(quiz[0], "Right")]})
+    assert again.status_code == 200
+    assert (await client.post(f"/courses/{cid}/quiz", headers=U, json={"answers": [{"question_id": qids[0]}]})).status_code == 400
+
+
 async def pay_and_approve(client, A, U, plan_id):
     r = await client.post("/payments", headers=U, data={"plan_id": str(plan_id)},
                           files={"receipt": ("r.png", b"\x89PNG" + b"0" * 100, "image/png")})

@@ -117,6 +117,9 @@ async def course_questions(course_id: int, user: User = Depends(current_user),
     favs = set((await session.execute(select(Favourite.question_id).join(
         Question, Question.id == Favourite.question_id).where(
         Favourite.user_id == user.id, Question.course_id == course_id))).scalars())
+    opts: dict[int, list[McqOption]] = {}
+    for o in (await session.execute(select(McqOption).where(McqOption.question_id.in_([q.id for q in qs])))).scalars():
+        opts.setdefault(o.question_id, []).append(o)
     return {
         "course": {"id": course.id, "name": course.name},
         "full_access": full,
@@ -126,6 +129,7 @@ async def course_questions(course_id: int, user: User = Depends(current_user),
             "locked": not (full or q.id in free), "free": q.id in free,
             "best_score": stats.get(q.id, (None, 0))[0], "attempts": stats.get(q.id, (None, 0))[1],
             "favourite": q.id in favs,
+            "quiz": usable(answer_type(q, opts.get(q.id, [])), opts.get(q.id, [])),
         } for q in qs],
     }
 
@@ -317,7 +321,8 @@ async def test_set(course_id: int, count: int = 10, user: User = Depends(current
     for o in opts:
         by_q.setdefault(o.question_id, []).append(o)
     pool = [q for q in qs if usable(answer_type(q, by_q.get(q.id, [])), by_q.get(q.id, []))]
-    picked = random.sample(pool, min(max(count, 1), 30, len(pool)))
+    # count=0: every question, in order; otherwise a random selection
+    picked = pool if count <= 0 else random.sample(pool, min(count, 100, len(pool)))
     out = []
     for q in picked:
         kind = answer_type(q, by_q[q.id])
@@ -346,6 +351,43 @@ async def mcq_answer(question_id: int, body: McqAnswer, user: User = Depends(cur
     right = [o.id for o in opts if o.is_correct] if kind in OPTION_TYPES else []
     return {"correct": result[0], "correct_option_id": right[0] if right else None, "correct_option_ids": right,
             "correct_answer": correct_answer(opts), "explanation": q.explanation}
+
+
+class QuizAnswer(BaseModel):
+    question_id: int
+    option_ids: list[int] = []
+    text: str = Field(default="", max_length=500)
+
+
+class QuizBody(BaseModel):
+    answers: list[QuizAnswer] = Field(min_length=1, max_length=1000)
+
+
+@router.post("/courses/{course_id}/quiz")
+async def submit_quiz(course_id: int, body: QuizBody, user: User = Depends(current_user),
+                      session: AsyncSession = Depends(get_session)):
+    """Grade a whole quiz at once: nothing is marked right or wrong until everything is handed in."""
+    allowed = {q.id: q for q in await accessible_questions(session, user, course_id)}
+    opts: dict[int, list[McqOption]] = {}
+    ids = [a.question_id for a in body.answers]
+    for o in (await session.execute(select(McqOption).where(McqOption.question_id.in_(ids))
+                                    .order_by(McqOption.id))).scalars():
+        opts.setdefault(o.question_id, []).append(o)
+    items = []
+    for ans in {a.question_id: a for a in body.answers}.values():
+        q, options = allowed.get(ans.question_id), opts.get(ans.question_id, [])
+        kind = answer_type(q, options) if q else ""
+        result = check(kind, options, ans.option_ids, ans.text) if q and usable(kind, options) else None
+        if result is None:  # locked, removed or edited while the quiz was open
+            continue
+        session.add(Attempt(user_id=user.id, question_id=q.id, mode="auto", state=AttemptState.graded,
+                            score=5.0 if result[0] else 0.0, transcript=result[1]))
+        items.append({"question_id": q.id, "number": q.number, "text": q.text, "correct": result[0],
+                      "your_answer": result[1], "correct_answer": correct_answer(options), "explanation": q.explanation})
+    if not items:
+        raise HTTPException(400, "no valid answers")
+    await session.commit()
+    return {"correct": sum(i["correct"] for i in items), "total": len(items), "items": items}
 
 
 # ---------------------------------------------------------------- attempts
@@ -427,15 +469,15 @@ async def create_attempt(
     if not await can_answer(session, user, q):
         raise HTTPException(402, "subscription required")
     s = await get_settings_map(session)
-    since = now_utc() - timedelta(days=1)
-    today = (await session.execute(select(func.count()).select_from(Attempt).where(
-        Attempt.user_id == user.id, Attempt.created_at > since))).scalar_one()
-    if today >= int(s["daily_cap"]):
-        raise HTTPException(429, "daily limit reached")
-
     a = Attempt(user_id=user.id, question_id=q.id)
     opts = await options_of(session, q.id)
     kind = answer_type(q, opts)
+    if audio is not None or kind not in AUTO_TYPES:
+        since = now_utc() - timedelta(days=1)
+        today = (await session.execute(select(func.count()).select_from(Attempt).where(
+            Attempt.user_id == user.id, Attempt.created_at > since, Attempt.mode != "auto"))).scalar_one()
+        if today >= int(s["daily_cap"]):
+            raise HTTPException(429, "daily limit reached")
     use_ai = False
     if audio is None and kind in AUTO_TYPES:
         result = check(kind, opts, option_ids, text) if usable(kind, opts) else None

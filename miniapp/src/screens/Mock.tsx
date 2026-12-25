@@ -62,7 +62,7 @@ export default function Mock({ courseId, selfCheck, onPaywall, onExit }: {
   const toCheck = (list: Attempt[]) => {
     finishing.current = true;
     setCheckIdx(0);
-    setPhase(list.length ? "check" : "result");
+    setPhase(list.some((a) => a.answer_type === "paragraph") ? "check" : "result");
     window.scrollTo(0, 0);
   };
 
@@ -158,13 +158,14 @@ export default function Mock({ courseId, selfCheck, onPaywall, onExit }: {
   }
 
   if (phase === "check") {
-    const a = attempts[checkIdx];
-    const lastOne = checkIdx + 1 >= attempts.length;
+    const open = attempts.filter((x) => x.answer_type === "paragraph");  // only these need self-checking
+    const a = open[checkIdx];
+    const lastOne = checkIdx + 1 >= open.length;
     return (
       <div>
         {timeUp && <div className="card warn">{t("mock_time_up")}</div>}
         <div className="card">
-          <h3>{t("mock_check_title")} · {checkIdx + 1}/{attempts.length}</h3>
+          <h3>{t("mock_check_title")} · {checkIdx + 1}/{open.length}</h3>
           <p className="muted small">{t("mock_check_hint")}</p>
         </div>
         <AttemptView key={a.id} id={a.id} initial={a} compact
@@ -193,6 +194,7 @@ export default function Mock({ courseId, selfCheck, onPaywall, onExit }: {
         <h2>{t("mock_result")}</h2>
         <div className="big-score">{avg}<span>/5</span></div>
         <p>{t("mock_total")}</p>
+        {final.some((a) => a.correct_answer) && <p>{t("test_score", { c: final.filter((a) => a.correct_answer && a.score === 5).length, n: final.filter((a) => a.correct_answer).length })}</p>}
       </div>
       <ul className="qlist">
         {set.questions.map((qq) => {
@@ -201,7 +203,8 @@ export default function Mock({ courseId, selfCheck, onPaywall, onExit }: {
             <li key={qq.id}>
               <div className="qitem">
                 <span className="qnum">{qq.number}</span>
-                <span className="qtext">{a ? a.question.text : <span className="muted">{t("mock_unanswered")}</span>}</span>
+                <span className="qtext">{a ? a.question.text : <span className="muted">{t("mock_unanswered")}</span>}
+                  {a?.correct_answer && a.score !== 5 && <span className="ok-text block">{t("correct_answer")}: {a.correct_answer}</span>}</span>
                 <ScoreChip score={a ? a.score : 0} />
               </div>
             </li>
