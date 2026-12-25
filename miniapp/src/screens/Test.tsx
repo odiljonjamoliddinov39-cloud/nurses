@@ -83,10 +83,11 @@ export default function TestMode({ courseId, onPaywall, onExit }: { courseId: nu
   if (phase === "result") {
     return (
       <div>
-        <div className="card result-card">
+        <div className="result-block">
+          <i /><i />
           <h2>{t("test_result")}</h2>
           <div className="big-score">{right}<span>/{qs.length}</span></div>
-          <p className="muted">{t("test_score", { c: right, n: qs.length })}</p>
+          <p>{t("test_score", { c: right, n: qs.length })}</p>
         </div>
         {wrong.length > 0 && (
           <>

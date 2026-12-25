@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { api, type Course, type CourseQuestions, type Me } from "../api";
 import { fmtDate, pick, useLang, useT } from "../i18n";
-import { ErrorBox, haptic, Icon, ScoreChip, scoreClass, Section, Spinner } from "../ui";
+import { ErrorBox, haptic, Icon, ScoreChip, scoreClass, Spinner } from "../ui";
 
 export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn, onTest }: {
   me: Me; onOpen: (questionId: number) => void; onPaywall: () => void; onCourse: (id: number) => void;
@@ -44,26 +44,24 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
   return (
     <div>
       <header className="hero">
+        <i className="s1" /><i className="s2" /><i className="s3" />
         <div>
           <div className="muted small">{t("hello")},</div>
           <h1>{me.full_name ?? ""}</h1>
           <span className={`badge st-${me.status}`}>{statusLine}</span>
+          {courses.length > 1 && (
+            <div className="chips-row" aria-label={t("choose_course")}>
+              {courses.map((c) => (
+                <button key={c.id} className={`chip-btn ${c.id === courseId ? "active" : ""}`} onClick={() => onCourse(c.id)}>
+                  {pick(c.name, lang)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 
       {courses.length === 0 && <div className="card muted">{t("no_courses")}</div>}
-
-      {courses.length > 1 && (
-        <Section title={t("choose_course")}>
-          <div className="chips-row">
-            {courses.map((c) => (
-              <button key={c.id} className={`chip-btn ${c.id === courseId ? "active" : ""}`} onClick={() => onCourse(c.id)}>
-                {pick(c.name, lang)}
-              </button>
-            ))}
-          </div>
-        </Section>
-      )}
 
       {courseId && !data && <Spinner />}
       {data && (() => {
@@ -79,16 +77,23 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
                 <div><b>{answered.length}<small>/{data.questions.length}</small></b><span>{t("answered")}</span></div>
                 <div><b>{avg == null ? "—" : avg.toFixed(1)}</b><span>{t("average")}</span></div>
               </div>
-              <div className="heat" aria-hidden="true">
-                {data.questions.map((q) => <i key={q.id} className={`h-${scoreClass(q.best_score)}`} />)}
+              {/* One shape per question. Cells are small, so the list below stays the accessible route. */}
+              <div className="mosaic" aria-hidden="true">
+                {data.questions.map((q) => (
+                  <button key={q.id} tabIndex={-1} title={`${q.number}`}
+                    className={`cell c-${q.locked ? "locked" : scoreClass(q.best_score)}`}
+                    style={{ "--turn": `${(q.number % 4) * 90}deg` } as CSSProperties}
+                    onClick={() => (q.locked ? onPaywall() : onOpen(q.id))} />
+                ))}
               </div>
-              <div className="legend small muted">
-                <span><i className="h-good" />4–5</span><span><i className="h-mid" />2.5–3.5</span>
-                <span><i className="h-low" />0–2</span><span><i className="h-none" />{t("filter_new")}</span>
+              <div className="legend">
+                <span><i className="cell c-good" />4–5</span><span><i className="cell c-mid" />2.5–3.5</span>
+                <span><i className="cell c-low" />0–2</span><span><i className="cell c-none" />{t("filter_new")}</span>
               </div>
               {hasOpen && (
-                <button className="btn block" onClick={() => (resume ? onOpen(resume.id) : setAllDone(true))}>
-                  <Icon name="play" size={14} fill /> {t("continue_btn")}{resume ? ` · ${resume.number}` : ""}
+                <button className="continue" onClick={() => (resume ? onOpen(resume.id) : setAllDone(true))}>
+                  <span><b>{t("continue_btn")}</b>{resume && <small>{t("question")} {resume.number}</small>}</span>
+                  <span className="go"><Icon name="play" size={18} fill /></span>
                 </button>
               )}
             </div>
@@ -105,9 +110,9 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
 
             {hasOpen && (
               <div className="modes">
-                <button className="mode-tile" onClick={() => onMock(data.course.id)}><Icon name="cap" size={24} />{t("mock_exam")}</button>
-                <button className="mode-tile" onClick={() => onLearn(data.course.id)}><Icon name="headphones" size={24} />{t("learn_mode")}</button>
-                <button className="mode-tile" onClick={() => onTest(data.course.id)}><Icon name="check" size={24} />{t("test_mode")}</button>
+                <button className="mode exam" onClick={() => onMock(data.course.id)}><i /><span>{t("mock_exam")}</span></button>
+                <button className="mode listen" onClick={() => onLearn(data.course.id)}><i /><span>{t("learn_mode")}</span></button>
+                <button className="mode test" onClick={() => onTest(data.course.id)}><i /><span>{t("test_mode")}</span></button>
               </div>
             )}
             {allDone && <p className="muted small center-text">{t("all_done")}</p>}

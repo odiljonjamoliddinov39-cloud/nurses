@@ -450,10 +450,11 @@ async def create_attempt(
                 raise HTTPException(400, "recording too short")
             a.audio_file = file_ref(f)
         else:
-            a.transcript = text.strip()
-            if not a.transcript:
-                raise HTTPException(400, "answer required")
+            a.transcript = text.strip() or None
         use_ai = s["grading_mode"] == "ai" and bool(s["gemini_api_key"])
+        # Under self-check nothing needs typing: the learner reveals the model answer and ticks what they knew.
+        if use_ai and audio is None and not a.transcript:
+            raise HTTPException(400, "answer required")
         a.mode = "ai" if use_ai else "self"
         a.state = AttemptState.grading if use_ai else AttemptState.recorded
     session.add(a)

@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { api, ApiError, type Attempt, type QuestionFull } from "../api";
 import { useT } from "../i18n";
 import AnswerForm, { EMPTY, filled } from "../AnswerForm";
+import Reveal from "../Reveal";
 import { sendAnswer } from "../send";
 import { AuthAudio, ErrorBox, haptic, Icon, Spinner } from "../ui";
 
-export default function QuestionScreen({ id, onAttempt, onPaywall }: {
-  id: number; onAttempt: (a: Attempt) => void; onPaywall: () => void;
+export default function QuestionScreen({ id, selfCheck, onAttempt, onPaywall }: {
+  id: number; selfCheck: boolean; onAttempt: (a: Attempt) => void; onPaywall: () => void;
 }) {
   const t = useT();
   const [q, setQ] = useState<QuestionFull | null>(null);
@@ -31,8 +32,10 @@ export default function QuestionScreen({ id, onAttempt, onPaywall }: {
     api(`/questions/${q.id}/favourite`, { method: "POST", body: JSON.stringify({ on }) }).catch(() => setFav(!on));
   };
 
+  const reveal = selfCheck && q?.answer_type === "paragraph";
+
   const submit = async () => {
-    if (!q || !filled(q.answer_type, answer)) return;
+    if (!q || !(reveal || filled(q.answer_type, answer))) return;
     setSending(true);
     setError("");
     try {
@@ -69,11 +72,12 @@ export default function QuestionScreen({ id, onAttempt, onPaywall }: {
         <p className="question-text">{q.text}</p>
         {q.question_audio && <AuthAudio id={q.question_audio} label={t("listen_question")} />}
       </div>
-      <AnswerForm kind={q.answer_type} options={q.options} value={answer} onChange={setAnswer} disabled={sending} />
+      {reveal ? <Reveal />
+        : <AnswerForm kind={q.answer_type} options={q.options} value={answer} onChange={setAnswer} disabled={sending} />}
       {error && <p className="error-text center-text">{error}</p>}
       <div className="sticky-bottom">
-        <button className="btn block" disabled={!filled(q.answer_type, answer) || sending} onClick={submit}>
-          {sending ? t("sending") : t("submit_answer")}
+        <button className="btn block" disabled={!(reveal || filled(q.answer_type, answer)) || sending} onClick={submit}>
+          {sending ? t("sending") : reveal ? t("show_answer") : t("submit_answer")}
         </button>
       </div>
     </div>

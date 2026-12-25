@@ -115,20 +115,6 @@ export function ScoreChip({ score }: { score: number | null | undefined }) {
   return <span className={`chip score-${scoreClass(score)}`}>{score == null ? "—" : `${score}/5`}</span>;
 }
 
-export function ScoreRing({ score }: { score: number }) {
-  const pct = Math.max(0, Math.min(1, score / 5));
-  const r = 52, c = 2 * Math.PI * r;
-  return (
-    <svg className={`ring score-${scoreClass(score)}`} viewBox="0 0 120 120" width="140" height="140">
-      <circle cx="60" cy="60" r={r} className="ring-bg" />
-      <circle cx="60" cy="60" r={r} className="ring-fg" strokeDasharray={`${c * pct} ${c}`}
-        transform="rotate(-90 60 60)" />
-      <text x="60" y="58" textAnchor="middle" className="ring-num">{score}</text>
-      <text x="60" y="80" textAnchor="middle" className="ring-den">/ 5</text>
-    </svg>
-  );
-}
-
 export function haptic(kind: "success" | "error" | "light") {
   const h = window.Telegram?.WebApp?.HapticFeedback;
   if (!h) return;
