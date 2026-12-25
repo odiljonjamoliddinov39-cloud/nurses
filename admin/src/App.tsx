@@ -1,4 +1,5 @@
 import { LangSwitch, t, tx } from "./i18n";
+import { Icon } from "./ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, inTelegram, post, setToken, setUnauthorizedHandler } from "./api";
 import Attempts from "./pages/Attempts";
@@ -14,17 +15,17 @@ import Settings from "./pages/Settings";
 import Users from "./pages/Users";
 
 const PAGES: { id: string; label: string; icon: string }[] = [
-  { id: "dashboard", label: "Dashboard", icon: "📈" },
-  { id: "payments", label: "Payment requests", icon: "💳" },
-  { id: "users", label: "Users", icon: "👥" },
-  { id: "content", label: "Courses & questions", icon: "📚" },
-  { id: "plans", label: "Plans", icon: "🏷️" },
-  { id: "promos", label: "Promo codes", icon: "🏷️" },
-  { id: "attempts", label: "Answers", icon: "🎙️" },
-  { id: "broadcasts", label: "Broadcasts", icon: "📣" },
-  { id: "reports", label: "Reports", icon: "📊" },
-  { id: "settings", label: "Settings", icon: "⚙️" },
-  { id: "logs", label: "Logs", icon: "📜" },
+  { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { id: "payments", label: "Payment requests", icon: "card" },
+  { id: "users", label: "Users", icon: "users" },
+  { id: "content", label: "Courses & questions", icon: "book" },
+  { id: "plans", label: "Plans", icon: "layers" },
+  { id: "promos", label: "Promo codes", icon: "tag" },
+  { id: "attempts", label: "Answers", icon: "mic" },
+  { id: "broadcasts", label: "Broadcasts", icon: "megaphone" },
+  { id: "reports", label: "Reports", icon: "chart" },
+  { id: "settings", label: "Settings", icon: "sliders" },
+  { id: "logs", label: "Logs", icon: "file" },
 ];
 
 type Me = { telegram_id: number; full_name: string | null };
@@ -130,7 +131,7 @@ export default function App() {
         <nav>
           {PAGES.map((p) => (
             <a key={p.id} href={`#/${p.id}`} className={page === p.id ? "active" : ""} onClick={() => setMenu(false)}>
-              <span>{p.icon}</span>{t(p.label)}
+              <Icon name={p.icon} />{t(p.label)}
             </a>
           ))}
         </nav>

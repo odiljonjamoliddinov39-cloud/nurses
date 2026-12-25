@@ -10,7 +10,7 @@ import Paywall from "./screens/Paywall";
 import Profile, { SupportLink } from "./screens/Profile";
 import QuestionScreen from "./screens/Question";
 import Results from "./screens/Results";
-import { ErrorBox, Spinner } from "./ui";
+import { ErrorBox, Icon, Spinner } from "./ui";
 
 type Tab = "home" | "results" | "profile";
 type View =
@@ -42,6 +42,8 @@ export default function App() {
 
   useEffect(() => {
     tg()?.ready();
+    const cs = (window.Telegram?.WebApp as { colorScheme?: string } | undefined)?.colorScheme;
+    if (cs === "dark" || cs === "light") document.documentElement.dataset.theme = cs;
     tg()?.expand();
     if (inTelegram()) loadMe();
   }, [loadMe]);
@@ -111,7 +113,7 @@ export default function App() {
   return (
     <LangContext.Provider value={lang}>
       <div className={`page ${isTab ? "with-tabs" : ""}`}>
-        {!tg()?.BackButton && stack.length > 1 && <button className="btn link back" onClick={back}>← </button>}
+        {!tg()?.BackButton && stack.length > 1 && <button className="btn link back" onClick={back} aria-label="back"><Icon name="back" size={22} /></button>}
         {view.name === "home" && (
           <Home key={me.course_id ?? 0} me={me} onCourse={setCourse}
             onOpen={(id) => push({ name: "question", id })} onPaywall={() => push({ name: "paywall" })}
@@ -148,7 +150,7 @@ export default function App() {
         <nav className="tabs">
           {(["home", "results", "profile"] as Tab[]).map((n) => (
             <button key={n} className={view.name === n ? "active" : ""} onClick={() => { tab(n); if (n === "home") loadMe(); }}>
-              <span className="tab-icon">{n === "home" ? "📚" : n === "results" ? "📊" : "👤"}</span>
+              <Icon name={n === "home" ? "list" : n === "results" ? "chart" : "user"} />
               {t(n === "home" ? "tab_questions" : n === "results" ? "tab_results" : "tab_profile")}
             </button>
           ))}

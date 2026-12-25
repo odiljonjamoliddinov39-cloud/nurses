@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Course, type CourseQuestions, type Me } from "../api";
 import { fmtDate, pick, useLang, useT } from "../i18n";
-import { ErrorBox, haptic, ScoreChip, Section, Spinner } from "../ui";
+import { ErrorBox, haptic, Icon, ScoreChip, scoreClass, Section, Spinner } from "../ui";
 
 type Filter = "all" | "new" | "weak" | "fav" | "range";
 
@@ -96,10 +96,21 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
             <div className="card course-card">
               <h2>{pick(data.course.name, lang)}</h2>
               <div className="stats">
-                <div><b>{answered.length}/{data.questions.length}</b><span>{t("answered")}</span></div>
+                <div><b>{answered.length}<small>/{data.questions.length}</small></b><span>{t("answered")}</span></div>
                 <div><b>{avg == null ? "—" : avg.toFixed(1)}</b><span>{t("average")}</span></div>
               </div>
-              <div className="progress"><div style={{ width: `${data.questions.length ? (answered.length / data.questions.length) * 100 : 0}%` }} /></div>
+              <div className="heat" aria-hidden="true">
+                {data.questions.map((q) => <i key={q.id} className={`h-${scoreClass(q.best_score)}`} />)}
+              </div>
+              <div className="legend small muted">
+                <span><i className="h-good" />4–5</span><span><i className="h-mid" />2.5–3.5</span>
+                <span><i className="h-low" />0–2</span><span><i className="h-none" />{t("filter_new")}</span>
+              </div>
+              {hasOpen && (
+                <button className="btn block" onClick={() => (resume ? onOpen(resume.id) : setAllDone(true))}>
+                  <Icon name="play" size={14} fill /> {t("continue_btn")}{resume ? ` · ${resume.number}` : ""}
+                </button>
+              )}
             </div>
 
             {!data.full_access && data.questions.some((q) => q.locked) && (
@@ -114,10 +125,9 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
 
             {hasOpen && (
               <div className="modes">
-                <button className="btn" onClick={() => (resume ? onOpen(resume.id) : setAllDone(true))}>▶ {t("continue_btn")}</button>
-                <button className="btn secondary" onClick={() => onMock(data.course.id)}>🎓 {t("mock_exam")}</button>
-                <button className="btn secondary" onClick={() => onLearn(data.course.id)}>🎧 {t("learn_mode")}</button>
-                <button className="btn secondary" onClick={() => onTest(data.course.id)}>📝 {t("test_mode")}</button>
+                <button className="mode-tile" onClick={() => onMock(data.course.id)}><Icon name="cap" size={24} />{t("mock_exam")}</button>
+                <button className="mode-tile" onClick={() => onLearn(data.course.id)}><Icon name="headphones" size={24} />{t("learn_mode")}</button>
+                <button className="mode-tile" onClick={() => onTest(data.course.id)}><Icon name="check" size={24} />{t("test_mode")}</button>
               </div>
             )}
             {allDone && <p className="muted small center-text">{t("all_done")}</p>}
@@ -165,7 +175,7 @@ export default function Home({ me, onOpen, onPaywall, onCourse, onMock, onLearn,
                   </button>
                   {!q.locked && (
                     <button className={`star ${q.favourite ? "on" : ""}`} aria-label={t("favourite")}
-                      onClick={() => toggleFav(q.id, !q.favourite)}>{q.favourite ? "★" : "☆"}</button>
+                      onClick={() => toggleFav(q.id, !q.favourite)}><Icon name="star" size={22} fill={q.favourite} /></button>
                   )}
                 </li>
               ))}
